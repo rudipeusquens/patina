@@ -1,6 +1,6 @@
 @import '@fontsource-variable/geologica/full.css';
 :root {
-  --kaolin: #e5ebee; --weiss: #f9fbfc; --scherben: #c6d1d7; --tinte: #151b33; --grau: #545c74; --kobalt: #1f3a9e; --kobalt-hell: #2b4cc0; --schicht: #8fb4ee; --seladon: #b4d2c5;
+  --kaolin: #e5ebee; --weiss: #f9fbfc; --scherben: #c6d1d7; --tinte: #151b33; --grau: #545c74; --kobalt: #1f3a9e; --kobalt-hell: #2b4cc0; --schicht: #8fb4ee; --hauch: #e8eef8; --hauch-an: #d9e4f8;
   --rand: 32px; --kopf: 64px; --milchglas: rgb(229 235 238 / .62); color-scheme: light;
 }
 * { box-sizing: border-box; margin: 0; }
@@ -19,46 +19,56 @@ svg.lucide { flex: none; stroke-width: 1.6; }
 .nur-vorlesen { position: absolute; width: 1px; height: 1px; overflow: clip; clip-path: inset(50%); white-space: nowrap; }
 .sprung { position: absolute; left: 16px; top: -60px; z-index: 60; background: var(--tinte); color: #fff; padding: 10px 16px; border-radius: 6px; } .sprung:focus { top: 12px; }
 
-.knopf { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 6px; border: 1px solid var(--scherben); background: var(--weiss); text-decoration: none; font-weight: 450; white-space: nowrap; transition: background .15s, border-color .15s; }
-.knopf:hover { border-color: var(--tinte); }
-.knopf.voll { background: var(--kobalt); border-color: var(--kobalt); color: #fff; } .knopf.voll:hover { background: var(--kobalt-hell); }
-.knopf.blank { background: none; border-color: transparent; } .knopf.blank:hover { background: rgb(21 27 51 / .07); }
-.knopf.nur-icon { width: 40px; padding: 0; }
+/* Bedienelemente sind rund wie die Kugeln und kommen ohne Rahmen aus: weiß auf dem Grund, ein Hauch Kobalt auf Weiß */
+.knopf { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 18px; border: 0; border-radius: 99px; background: var(--weiss); text-decoration: none; font-weight: 450; white-space: nowrap; transition: background .15s, color .15s; }
+.knopf:hover { background: var(--hauch-an); color: var(--kobalt); } :is(.tafel, dialog) .knopf:not(.voll, .blank) { background: var(--hauch); } :is(.tafel, dialog) .knopf:not(.voll, .blank):hover { background: var(--hauch-an); }
+.knopf.voll { background: var(--kobalt); color: #fff; } .knopf.voll:hover { background: var(--kobalt-hell); color: #fff; }
+.knopf.blank { background: none; } .knopf.blank:hover { background: rgb(21 27 51 / .07); }
+.knopf.nur-icon { width: 42px; padding: 0; }
 .knopf:disabled { opacity: .45; cursor: not-allowed; }
-.feld { width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid #93a1a9; border-radius: 6px; background: var(--weiss); } .feld:hover { border-color: var(--tinte); }
-.feld::placeholder { color: var(--grau); opacity: 1; }
-.umschalter { display: inline-flex; padding: 3px; border-radius: 8px; background: rgb(21 27 51 / .08); }
-.umschalter button { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 13px; border-radius: 6px; font-weight: 450; }
-.umschalter button:hover { background: rgb(255 255 255 / .4); } .umschalter [aria-pressed='true'] { background: var(--weiss) !important; color: var(--kobalt); }
+/* appearance: Safari zeichnet Suchfelder sonst in eigenen Farben */
+.feld { appearance: none; width: 100%; min-height: 42px; padding: 8px 18px; border: 0; border-radius: 99px; background: var(--weiss); box-shadow: inset 0 0 0 1px rgb(21 27 51 / .13); transition: box-shadow .15s; } .feld:hover { box-shadow: inset 0 0 0 1px rgb(21 27 51 / .4); }
+.feld:focus-visible { outline: none; border-radius: 99px; box-shadow: inset 0 0 0 2px var(--kobalt); }
+select.feld { appearance: none; padding-right: 36px; white-space: nowrap; cursor: pointer; background: var(--weiss) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%23151b33' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center; }
+/* Wo der Browser es kann, bekommt auch die aufgeklappte Liste unser Aussehen; sonst bleibt seine eigene */
+@supports (appearance: base-select) {
+  select.feld, select.feld::picker(select) { appearance: base-select; } select.feld { display: flex; align-items: center; } select.feld::picker-icon { display: none; }
+  select.feld::picker(select) { margin-top: 6px; padding: 6px; border: 0; border-radius: 20px; background: var(--weiss); box-shadow: 0 18px 40px -14px rgb(21 27 51 / .35); }
+  select.feld option { min-height: 38px; padding: 0 14px; border-radius: 99px; } select.feld option::checkmark { display: none; } select.feld option:is(:hover, :focus-visible) { background: var(--hauch); outline: none; } select.feld option:checked { background: var(--hauch-an); color: var(--kobalt); }
+}
+.feld::placeholder { color: var(--grau); opacity: 1; } .suche .feld::placeholder { color: inherit; }
+.umschalter { display: inline-flex; gap: 2px; padding: 4px; border-radius: 99px; background: var(--milchglas); -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5); }
+.umschalter button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 18px; border-radius: 99px; font-weight: 450; transition: background .15s; }
+.umschalter button:hover { background: rgb(255 255 255 / .5); } .umschalter [aria-pressed='true'] { background: var(--kobalt) !important; color: #fff; }
 
 patina-flaeche { display: block; position: relative; overflow: hidden; }
 patina-flaeche > img, patina-flaeche > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; }
 patina-flaeche > img { object-fit: cover; } patina-flaeche[form='kugel'] > img { object-fit: contain; }
 img.kugel { background: center / 100% no-repeat; display: block; width: 100%; height: auto; aspect-ratio: 1; user-select: none; }
 .kugeln { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(218px, 1fr)); gap: 36px 24px; } .kugeln :is(.name, .unten) { display: block; text-align: center; }
-.kugeln a:first-child { display: block; text-decoration: none; } .kugeln img { transition: transform .35s cubic-bezier(.2, .7, .2, 1); } .kugeln a:first-child:hover img { transform: scale(1.035); }
-.kugeln .name { margin-top: 10px; font-weight: 500; } .kugeln a:first-child:hover .name { text-decoration: underline; text-underline-offset: 3px; } .kugeln .unten { font-size: 14px; }
+.kugeln > li > a { display: block; text-decoration: none; } .kugeln img { transition: transform .35s cubic-bezier(.2, .7, .2, 1); } .kugeln > li > a:hover img { transform: scale(1.035); }
+.kugeln .name { margin-top: 10px; font-weight: 500; } .kugeln > li > a:hover .name { text-decoration: underline; text-underline-offset: 3px; } .kugeln .unten { font-size: 14px; }
 @media (prefers-reduced-motion: no-preference) { patina-flaeche:not(.frei) > canvas { animation: erscheinen .22s linear; } }
 @keyframes erscheinen { from { opacity: 0; } }
 patina-flaeche.frei[data-zustand='live'] > img { visibility: hidden; }
 
-input[type='range'] { appearance: none; width: 100%; height: 24px; background: none; cursor: pointer; }
-input[type='range']::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(90deg, var(--kobalt) var(--f, 50%), #9fadb5 var(--f, 50%)); }
-input[type='range']::-moz-range-track { height: 2px; background: #9fadb5; } input[type='range']::-moz-range-progress { height: 2px; background: var(--kobalt); }
-input[type='range']::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -8px; border-radius: 50%; background: var(--weiss); border: 5px solid var(--kobalt); }
-input[type='range']::-moz-range-thumb { width: 8px; height: 8px; border-radius: 50%; background: var(--weiss); border: 5px solid var(--kobalt); }
+/* Regler: der Griff ist eine Kugel in Kobalt. --f läuft von 0 bis 1, die Farbe endet genau unter der Griffmitte */
+input[type='range'] { --stand: calc(11px + (100% - 22px) * var(--f, .5)); appearance: none; width: 100%; height: 28px; background: none; cursor: pointer; }
+input[type='range']::-webkit-slider-runnable-track { height: 8px; border-radius: 99px; background: linear-gradient(90deg, var(--kobalt) var(--stand), #d7dfec var(--stand)); } input[type='range']::-moz-range-track { height: 8px; border-radius: 99px; background: linear-gradient(90deg, var(--kobalt) var(--stand), #d7dfec var(--stand)); }
+input[type='range']::-webkit-slider-thumb { appearance: none; margin-top: -7px; width: 22px; height: 22px; border: 3px solid var(--weiss); border-radius: 50%; background: var(--kobalt); box-shadow: 0 1px 5px rgb(21 27 51 / .38); transition: transform .15s; } input[type='range']::-moz-range-thumb { box-sizing: border-box; width: 22px; height: 22px; border: 3px solid var(--weiss); border-radius: 50%; background: var(--kobalt); box-shadow: 0 1px 5px rgb(21 27 51 / .38); transition: transform .15s; }
+input[type='range']:active::-webkit-slider-thumb { transform: scale(1.15); } input[type='range']:focus-visible { outline-offset: 0; border-radius: 99px; }
 
-dialog { border: 0; border-radius: 12px; padding: 0; background: var(--weiss); color: inherit; margin: auto; } dialog::backdrop { background: rgb(21 27 51 / .45); }
-.menue { position: absolute; z-index: 20; min-width: 220px; padding: 6px; background: var(--weiss); border: 1px solid var(--scherben); border-radius: 10px; box-shadow: 0 14px 34px -12px rgb(21 27 51 / .35); }
-.menue button { display: flex; width: 100%; align-items: center; gap: 10px; min-height: 38px; padding: 0 10px; border-radius: 6px; text-align: left; } .menue button:hover { background: var(--kaolin); }
+dialog { border: 0; border-radius: 28px; padding: 0; background: var(--weiss); color: inherit; margin: auto; } dialog::backdrop { background: rgb(21 27 51 / .45); }
 
 .kopf { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 36px; height: var(--kopf); padding: 0 var(--rand); background: var(--milchglas); -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5); }
 .kopf .marke { display: block; color: var(--kobalt); } .schriftzug { display: block; height: 25px; width: auto; } .schriftzug .schicht { fill: var(--schicht); }
 .kopf nav { display: flex; gap: 4px; flex: 1; }
-.kopf nav a { padding: 7px 12px; border-radius: 6px; text-decoration: none; } .kopf nav a:hover { background: rgb(21 27 51 / .07); }
+.kopf nav a { padding: 7px 14px; border-radius: 99px; text-decoration: none; } .kopf nav a:hover { background: rgb(21 27 51 / .07); }
+.kopf nav i, .ortsname, .griff { display: none; } /* nur in der Leiste unten, siehe mobil.css */
 .kopf [aria-current] { color: var(--kobalt); }
 .kopf nav b { display: inline-block; min-width: 1.4em; margin-left: 6px; font-weight: 400; color: var(--grau); }
 main[data-luft] { padding-bottom: 72px; }
-.meldung { position: fixed; z-index: 70; left: 50%; bottom: 28px; transform: translateX(-50%); display: flex; align-items: center; gap: 18px; min-height: 46px; padding: 8px 18px; border-radius: 8px; background: var(--tinte); color: #fff; box-shadow: 0 14px 34px -12px rgb(21 27 51 / .5); }
-.meldung a, .meldung button { color: var(--seladon); text-decoration: underline; text-underline-offset: 3px; font-weight: 500; } .meldung :focus-visible { outline-color: var(--seladon); }
+.meldung { position: fixed; z-index: 70; left: 50%; bottom: 28px; transform: translateX(-50%); display: flex; align-items: center; gap: 18px; min-height: 48px; padding: 8px 24px; border-radius: 99px; background: var(--tinte); color: #fff; box-shadow: 0 14px 34px -12px rgb(21 27 51 / .5); }
+body:has(.leisten:not([hidden])) .meldung { bottom: 86px; } /* über dem Umschalter für die Form */
+.meldung a, .meldung button { color: var(--schicht); text-decoration: underline; text-underline-offset: 3px; font-weight: 500; } .meldung :focus-visible { outline-color: var(--schicht); }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
