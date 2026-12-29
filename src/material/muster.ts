@@ -1270,36 +1270,24 @@ void M(vec2 p,float h,inout S s){ float d=traene(p),w=px*F_()*1.4/q_(),wo=ru(p,v
   k=mix(k,uC3,sat(.85*fuss+staub)); me*=1.-.85*sat(fuss+staub); ra=mix(ra,.92,sat(fuss+staub));
   s.c=k; s.metall=me; s.rauh=ra; s.f0=.03; s.ao=1.-.45*fuss; }` },
 
-  schalung: { naht: GLATT, takt: '1./D_()', code: /* glsl */ `
+  beton: { naht: GLATT, code: /* glsl */ `
 float U_(){ return PER>99.?3.8:PER; }
 // Rauschen, das nach einem Umlauf von selbst wiederkehrt: hinten muss nichts überblendet werden. f = Dichte quer und längs
 float ru(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f.y),i=floor(g),w=g-i,u=w*w*w*(w*(w*6.-15.)+10.); float a=mod(i.x,k),b=mod(i.x+1.,k);
   #define E(x,o) dot(h3(vec2(x,i.y+o.y)).xy*2.-1.,w-o)
   return 1.4*mix(mix(E(a,vec2(0)),E(b,vec2(1,0)),u.x),mix(E(a,vec2(0,1)),E(b,vec2(1,1)),u.x),u.y); }
 float rw(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f.y),i=floor(g),w=g-i; w=w*w*(3.-2.*w); float a=mod(i.x,k),b=mod(i.x+1.,k); return mix(mix(h3(vec2(a,i.y)).x,h3(vec2(b,i.y)).x,w.x),mix(h3(vec2(a,i.y+1.)).x,h3(vec2(b,i.y+1.)).x,w.x),w.y); }
-float D_(){return mix(4.,10.5,uFx);}
-// H läuft mehrmals je Pixel: Verzerrung und Treffer des ersten Laufs merken, M nimmt sie wieder
-int gI=0; vec2 gW; vec4 gT; struct Br{ float u,b,e,y; vec2 z; }; // Lage quer (0..1), Breite, Abstand zur Fuge, Lage längs (0..1), Kennung
-Br gB;
-Br brett(vec2 p){ ZELL=floor(PER*D_()+.5); float x=p.x*D_(),i=floor(x+.5),r=(h3(rz(vec2(i,3))).x-.5)*.40; if(x<i+r) i-=1.; float a=i+(h3(rz(vec2(i,3))).x-.5)*.40,b=i+1.+(h3(rz(vec2(i+1.,3))).x-.5)*.40; float c=rz(vec2(i,3)).x;
-  Br o; o.b=b-a; o.u=(x-a)/o.b; float y=p.y*.82+h3(vec2(c,9.)).y*5.,j=floor(y); o.y=y-j; o.z=vec2(c,j); o.e=min(min(x-a,b-x)/D_(),min(o.y,1.-o.y)/.82); return o; }
-// Jahresringe des Schalbretts: Fladern, je Brett an anderer Stelle aus dem Stamm geschnitten
-float maser(Br o,vec3 r){ vec2 q=vec2((o.u-.5)*o.b+(r.x-.5)*1.1,(o.y-.15-.7*r.y)*.95); return length(q*vec2(1.,.62))*(11.+6.*r.z)+gW.x; }
-float ring(float l){ float f=fract(l); return ss(0.,.62,f)*ss(1.,.80,f); }
 // Lunker: Luftblasen an der Schalhaut, wenige große, viele kleine, nie ganz rund
 float lunker(vec2 p,float f,float d){ float k=max(1.,floor(U_()*f+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f),i=floor(g); vec3 r=h3(vec2(mod(i.x,k),i.y)+f*3.); float t=min(r.z/d,1.),R=.06+.17*t*t*t; vec2 w=g-i-.5-(r.xy-.5)*.5; float a=r.x*6.3; w=mat2(cos(a),sin(a),-sin(a),cos(a))*w*vec2(1.,1.+.7*r.y); float l=length(w)+R*.22*sin(w.x*2.6/R+r.y*40.)*sin(w.y*2.1/R+r.x*30.)+R*.12*sin(w.x*5.1/R-w.y*3.7/R); return step(r.z,d)*ss(R+px*f*.6,R*.45-px*f*.3,l); }
-float lu(vec2 p){ float d=.16+.22*gW.y; return max(lunker(p,15.,d),lunker(p+5.,34.,d*1.1)*.7); }
-float grat(Br o,vec2 p){ float w=.0026+px*.6,y=p.y*11.+o.z.x*5.,s=sat(.72+.4*sin(y)+.35*sin(y*2.7+1.)); return exp(-o.e*o.e/(w*w))*s*min(1.,.0032/w); }
-float H(vec2 p){ if(gI==0) gW=vec2(.60*ru(p,vec2(4.,2.2)),ru(p,vec2(1.8,1.5))); Br o=brett(p); vec3 r=h3(o.z+5.); float en=sat(1.5-px*70.); vec4 t=vec4(ring(maser(o,r)),rw(p,vec2(120.,5.)),lu(p),grat(o,p)); if(gI==0){ gT=t; gB=o; } gI++;
-  return .0024*t.x*(.5+.6*r.y)*en+.0014*t.y*en+.0050*(r.z-.5)*ss(.0,.004,o.e)+.0062*t.w-.0075*t.z+.0016*gW.y; }
-void M(vec2 p,float h,inout S s){ gI=0; Br o=gB; vec3 r=h3(o.z+5.); float en=sat(1.5-px*70.),ri=gT.x,fa=gT.y,l=gT.z,g=gT.w;
-  float wo=.55*ru(p,vec2(1.9,1.6))+.32*ru(p+3.,vec2(4.6,3.6))+.20*ru(p+8.,vec2(11.,8.)),fein=ru(p,vec2(27.,22.));
-  vec3 k=mix(uC1,uC2,sat(.40+1.75*wo+.34*(r.x-.5))); k*=.95+.10*fein+.10*(vn(p*170.)-.5)*en; k*=1.+(.05*(ri-.5)+.07*(fa-.5))*en;
-  // Zementleim läuft in die Fugen: am Brettrand dunkler, der Grat selbst hell gebrochen
-  k*=1.-.24*ss(.013,.003,o.e)*(1.-g); k=mix(k,uC1*1.25,.85*g);
-  // Wasserfleck mit dunklem Rand, wie ihn ablaufendes Wasser zurücklässt
-  float n=ru(p+11.,vec2(1.5,.85))+.05*fein,in1=ss(.30,.345,n),rand=in1*ss(.42,.335,n); k*=1.-.15*in1-.20*rand; 
-  k=mix(k,uC3,.66*l); s.c=k; s.rauh=mix(max(uRauh,.45),.95,sat(l+.3*(1.-in1))); s.f0=.022*(1.-l); s.ao=1.-.45*l; }` },
+int gI=0; vec3 gW; float gLu; // H läuft mehrmals je Pixel: Wolken und Poren des ersten Laufs merken, M nimmt sie wieder
+float lu(vec2 p){ float d=mix(.02,.40,uFx)*sat(.7+1.1*gW.y); return max(max(lunker(p,9.,d*.45),lunker(p+5.,21.,d)*.8),lunker(p+9.,47.,d*1.3)*.5); }
+float H(vec2 p){ if(gI==0) gW=vec3(ru(p,vec2(1.7,1.4)),ru(p+4.,vec2(2.6,2.2)),ru(p+8.,vec2(7.,6.))); float l=lu(p); if(gI==0) gLu=l; gI++; return .0045*gW.x+.0012*gW.z-.0085*l+(.0005*gn(p*70.)+.0003*gn(p*170.))*sat(1.5-px*90.); }
+void M(vec2 p,float h,inout S s){ gI=0; float l=gLu,en=sat(1.5-px*70.),mi=ru(p+13.,vec2(4.2,3.4)),fl=ru(p+2.,vec2(16.,13.)),sa=vn(p*190.)-.5;
+  // In einem Guss: große weiche Wolken, dazu Schlieren, wo der Beton beim Einfüllen stehen blieb
+  float li=ru(p+vec2(0.,.05*mi),vec2(1.1,5.)),n=.44+.50*gW.x+.34*mi+.20*gW.z+.22*li; vec3 k=mix(uC1,uC2,sat(n)); k*=1.+.07*fl+.11*sa*en;
+  // Heller Kalkschleier auf der Haut, einzelne dunkle Sandkörner
+  k=mix(k,uC1*1.12,.35*ss(.18,.55,ru(p+21.,vec2(3.1,2.5))+.25*fl)); vec2 g=p*62.,i=floor(g); float K=floor(U_()*62.+.5); g=vec2(p.x*K/U_(),p.y*62.); i=floor(g); vec3 r=h3(vec2(mod(i.x,K),i.y)); k*=1.-.30*step(.90,r.z)*ss(.26,.12,length(g-i-.5-(r.xy-.5)*.5))*en;
+  k=mix(k,uC3,.70*l); s.c=k; s.rauh=mix(max(uRauh,.42),.95,l); s.f0=.026*(1.-l); s.ao=1.-.45*l; }` },
 
   sandstein: { naht: GLATT, code: /* glsl */ `
 float U_(){ return PER>99.?3.8:PER; }
@@ -1308,51 +1296,48 @@ float ru(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U
   #define E(x,o) dot(h3(vec2(x,i.y+o.y)).xy*2.-1.,w-o)
   return 1.4*mix(mix(E(a,vec2(0)),E(b,vec2(1,0)),u.x),mix(E(a,vec2(0,1)),E(b,vec2(1,1)),u.x),u.y); }
 float rw(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f.y),i=floor(g),w=g-i; w=w*w*(3.-2.*w); float a=mod(i.x,k),b=mod(i.x+1.,k); return mix(mix(h3(vec2(a,i.y)).x,h3(vec2(b,i.y)).x,w.x),mix(h3(vec2(a,i.y+1.)).x,h3(vec2(b,i.y+1.)).x,w.x),w.y); }
-// Rauschen nur längs einer Schicht, nach einem Umlauf gleich. o = eigene Folge je Schüttung
-float r1(float x,float f,float o){ float k=max(1.,floor(U_()*f+.5)),g=x*k/U_(),i=floor(g),w=g-i; w=w*w*(3.-2.*w); return mix(h3(vec2(mod(i,k),o)).x,h3(vec2(mod(i+1.,k),o)).x,w); }
-int gI=0; vec3 gW; float gHa;
-// Dünen: Jede Schüttung liegt schräg und wird von der nächsten flach gekappt. x = Lage quer zu den Schichten, y = Höhe in der Schüttung, z = Kennung
-float kante(float x,float j){ return j+(r1(x,1.2,j+40.)-.5)*.95; }
-vec3 duene(vec2 p){ if(gI==0) gW=vec3(.085*ru(p,vec2(1.8,1.6))+.012*ru(p,vec2(8.,6.)),.16*ru(p+4.,vec2(1.2,1.4)),ru(p,vec2(5.,4.))); float y=p.y*4.2+gW.y,j=floor(y+.5),a=kante(p.x,j); if(y<a){ j-=1.; a=kante(p.x,j); } float b=kante(p.x,j+1.),v=sat((y-a)/max(b-a,.08)); vec3 r=h3(vec2(j,6.));
-  float hoch=y-a; return vec3(p.x+gW.x+(.28+.85*r.y)*sqrt(hoch+.03),v,j); }
-// Härte der Schichten: feine Lagen auf breiten Bändern
-float hart(vec3 d,float w){ return .50*r1(d.x,10.,d.z)+.32*r1(d.x,30.,d.z+100.)+.18*mix(.5,r1(d.x,80.,d.z+200.),w); }
-float H(vec2 p){ vec3 d=duene(p); float w=sat(1.6-px*110.),a=hart(d,w); if(gI==0) gHa=a; gI++; return .0170*ss(.34,.60,a)+.0022*ss(.0,.10,d.y)+.0045*gW.z*.6+(.0009*gn(p*95.)+.0006*gn(p*210.))*w; }
-void M(vec2 p,float h,inout S s){ gI=0; vec3 d=duene(p); vec3 r=h3(vec2(d.z,17.)); float w=sat(1.6-px*110.),a=gHa; gI=0;
-  float breit=r1(d.x,5.5,d.z+300.),band=r1(d.x,19.,d.z+400.),fein=mix(.5,r1(d.x,62.,d.z+500.),w);
-  float rot=sat((uFx-.5)*1.5+.5+.95*(breit-.5)+.55*(band-.5)+.55*(r.x-.5)+.35*gW.z*.6);
-  vec3 k=mix(uC1,uC2,ss(.15,.85,rot)); k=mix(k,uC3,.70*ss(.60,.86,band*.6+fein*.4+.25*(r.y-.5))); k=mix(k,uC2*.62,.32*ss(.66,.96,r1(d.x,40.,d.z+600.))*w);
-  k*=.84+.26*a+.10*(fein-.5); k*=1.-.16*ss(.05,.0,d.y);
-  float korn=vn(p*230.),k2=vn(p*120.+7.); k*=1.+(.60*(korn-.5)+.42*(k2-.5))*w; 
-  s.c=k; s.rauh=max(uRauh,.6); s.f0=.018; s.ao=mix(.72,1.,ss(.28,.55,a)); }` },
-
-  quader: { naht: GLATT, takt: '1./F_()', code: /* glsl */ `
+int gI=0; vec3 gW;
+float H(vec2 p){ if(gI==0) gW=vec3(ru(p,vec2(1.5,1.3)),ru(p+4.,vec2(4.,3.)),ru(p+9.,vec2(10.,8.))); gI++; float w=sat(1.6-px*90.); return .010*gW.x+.0035*gW.y+.0010*gW.z+(.0007*gn(p*75.)+.0008*gn(p*160.))*w; }
+void M(vec2 p,float h,inout S s){ gI=0; float w=sat(1.6-px*90.);
+  // Breite, weiche Lagen, die ineinander übergehen: ein ruhiger Stein, keine Linien
+  float y=p.y*2.3+.30*gW.x+.10*gW.y,la=.5+.5*sin(y*3.1+1.3*sin(y*1.3+.7)),zart=vn(vec2(3.,y*5.5))-.5,wo=ru(p+15.,vec2(2.4,1.9));
+  vec3 k=mix(uC1,uC2,sat(.45+.26*wo+.10*gW.y+uFx*(1.5*(la-.5)+1.1*zart))); k=mix(k,uC3,uFx*.62*ss(.62,1.,1.-la+.5*zart+.12*gW.y));
+  // Quarzkörner: helle und dunkle, einzelne blitzen
+  float a=vn(p*210.)-.5,b=vn(p*105.+7.)-.5; k*=1.+(.44*a+.22*b)*w+.03*gW.z; 
+  s.c=k; s.rauh=max(uRauh,.6); s.f0=.02; s.ao=.90+.10*sat(.5+gW.z); s.glint=uC3*.10*step(.93,h3(floor(p*150.)+3.).x)*pow(sat(1.-length(Ht.xy)*1.4),4.)*w; }` },
+  marmor: { naht: GLATT, code: /* glsl */ `
 float U_(){ return PER>99.?3.8:PER; }
 // Rauschen, das nach einem Umlauf von selbst wiederkehrt: hinten muss nichts überblendet werden. f = Dichte quer und längs
 float ru(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f.y),i=floor(g),w=g-i,u=w*w*w*(w*(w*6.-15.)+10.); float a=mod(i.x,k),b=mod(i.x+1.,k);
   #define E(x,o) dot(h3(vec2(x,i.y+o.y)).xy*2.-1.,w-o)
   return 1.4*mix(mix(E(a,vec2(0)),E(b,vec2(1,0)),u.x),mix(E(a,vec2(0,1)),E(b,vec2(1,1)),u.x),u.y); }
 float rw(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f.y),i=floor(g),w=g-i; w=w*w*(3.-2.*w); float a=mod(i.x,k),b=mod(i.x+1.,k); return mix(mix(h3(vec2(a,i.y)).x,h3(vec2(b,i.y)).x,w.x),mix(h3(vec2(a,i.y+1.)).x,h3(vec2(b,i.y+1.)).x,w.x),w.y); }
-float F_(){return mix(2.6,6.4,uFx);}
-int gI=0; vec2 gW,gH; struct Q{ float e; vec2 l,z; float am; }; // Abstand zur Fuge, Lage im Stein, Kennung, Lage längs der nächsten Kante
-Q gQ;
-float ry(float j){ return j+(h3(vec2(j,51.)).x-.5)*.44; }
-float rx(float i,float j){ return i+(h3(rz(vec2(i,j))+70.).x-.5)*.52; }
-// Lagen und Stoßfugen sind je Reihe versetzt und verschieden breit
-Q quad(vec2 p){ ZELL=floor(PER*F_()+.5); if(gI==0) gW=.0028*vec2(ru(p,vec2(9.,9.)),ru(p+3.,vec2(9.,9.)))+.0010*ru(p,vec2(37.,37.)); vec2 q=p+gW; float y=q.y*F_()*1.62,j=floor(y+.5); if(y<ry(j)) j-=1.; float a=ry(j),b=ry(j+1.);
-  float x=q.x*F_()+.5*mod(j,2.)+.3*h3(vec2(j,52.)).x,i=floor(x+.5); if(x<rx(i,j)) i-=1.; float c=rx(i,j),d=rx(i+1.,j);
-  vec2 k=vec2(min(x-c,d-x)/F_(),min(y-a,b-y)/F_()/1.62); const float R=.016; vec2 m=R-k; Q o; o.e=R-length(max(m,0.))-min(max(m.x,m.y),0.); o.l=vec2(x-.5*(c+d),(y-.5*(a+b))/1.62)/F_(); o.z=rz(vec2(i,j)); o.am=k.x<k.y?o.l.y:o.l.x; return o; }
-const float FU=.0034,RA=.0225;   // halbe Fuge, Ende des Randschlags
-// Scharrierhiebe: Bahnen paralleler Schläge, je Stein in anderer Richtung. x = Relief 0..1, y = Kennung des Hiebs
-vec2 hieb(Q o){ vec3 r=h3(o.z+13.); float a=(r.x<.42?.72:r.x<.84?-.72:r.x<.92?.05:1.45)+(r.y-.5)*.35; vec2 q=mat2(cos(a),-sin(a),sin(a),cos(a))*o.l; float t=q.y/.066+r.z*5.,b=floor(t),fb=t-b; vec3 rb=h3(vec2(b,o.z.x+o.z.y*31.)); 
-  float s=q.x/.0140+rb.x+(fb-.5)*(rb.y-.5)*1.1,i=floor(s),f=s-i; vec3 z=h3(vec2(i+b*37.,o.z.x+o.z.y*17.)); f=sat(f+(z.x-.5)*.22); float v=ss(0.,.28,f)*ss(1.04,.36,f); v=1.-(1.-v)*(.55+.45*z.y)*ss(.0,.10+.16*z.z,fb)*ss(1.,.90-.14*z.x,fb); return vec2(v,z.z); }
-float H(vec2 p){ Q o=quad(p); vec2 hi=hieb(o); if(gI==0){ gQ=o; gH=hi; } gI++; vec3 r=h3(o.z+29.); float en=sat(1.5-px*75.),st=ss(FU-.0020-px*.3,FU+.0030+px*.3,o.e),sp=ss(RA-.002,RA+.004,o.e); 
-  return .022*st+sp*(.0030+.0042*hi.x*en)+(1.-sp)*st*.0004*sin(o.am*760.)*sat(1.5-px*230.)+.004*(r.x-.5)*st+dot(o.l,r.yz-.5)*.05*st+.0006*gn(p*80.)*en; }
-void M(vec2 p,float h,inout S s){ gI=0; Q o=gQ; vec3 r=h3(o.z+29.); float en=sat(1.5-px*75.),st=ss(FU-.0020-px,FU+.0020+px,o.e),sp=ss(RA-.002-px*.5,RA+.004+px*.5,o.e); vec2 hi=gH;
-  float wo=ru(p,vec2(5.,4.)),ad=ru(p+6.,vec2(13.,34.)),korn=vn(p*210.)-.5,k2=ru(p,vec2(60.,60.));
-  vec3 k=mix(uC1,uC2,sat(.05+1.05*r.x*r.x+.55*wo+.40*ad)); k*=.92+.18*r.y+(.20*korn+.12*k2)*en;
-  // Frisch gehauen ist der Stein hell, in den Furchen setzt sich Staub ab
-  k*=mix(1.05,mix(.66,1.16,hi.x)+.08*(hi.y-.5),sp*en); k=mix(k,uC3,.18*ss(.004,.0,abs(o.e-RA))*en);
-  k=mix(uC3*(1.+.5*korn),k,st); k*=mix(.78,1.,ss(FU,FU+.007,o.e));
-  s.c=k; s.rauh=mix(1.,max(uRauh,.5),st); s.f0=.02*st; s.ao=mix(.35,1.,ss(.0,FU+.004,o.e))*mix(1.,.80+.20*hi.x,sp*en); }` },
+float H(vec2 p){ return .0022*ru(p,vec2(2.,2.)); }
+// Eine Schar Adern: Nulllinien eines verzogenen Rauschens, schräg durch den Block. x = scharfe Ader, y = Hof darum
+vec2 ader(vec2 q,vec2 f,float b,float o){ float a=abs(ru(q+o,f)),st=sat(.35+1.5*ru(q+o+3.,vec2(1.7,1.5))); return vec2(ss(b*st+px*f.y*.7,b*st*.25,a)*ss(.02,.16,st),ss(.34,.0,a)*st); }
+void M(vec2 p,float h,inout S s){ vec2 t=Vt.xy/Vt.z,q=p-t*.006; // Die Zeichnung liegt etwas unter der Politur
+  q.y+=.15*U_()*sin(q.x*6.283185/U_()); // schräg an der Vorderseite, und nach einem Umlauf doch wieder auf gleicher Höhe
+  vec2 w=vec2(ru(q,vec2(1.2,1.4)),ru(q+7.,vec2(1.3,1.5))),w2=vec2(ru(q+2.,vec2(3.6,4.2)),ru(q+11.,vec2(4.,4.6))),w3=vec2(ru(q+4.,vec2(13.,14.)),ru(q+17.,vec2(14.,15.))); vec2 z=q+vec2(.10,.13)*w+vec2(.030,.042)*w2+.010*w3;
+  vec2 a=ader(z,vec2(.7,2.3),.085,0.),b=ader(z+.02*w2,vec2(1.3,5.2),.060,23.),c=ader(z,vec2(3.2,11.),.050,41.); float men=mix(.35,1.35,uFx),zug=ru(z+31.,vec2(.9,3.1));
+  float wolke=sat(.42+.95*zug+.35*w.x+.22*w2.y+.12*w3.x),fe=.5+.5*w3.y; vec3 k=mix(uC1,mix(uC1,uC2,.62),ss(.25,.95,wolke)*min(men*1.15,1.));
+  k=mix(k,uC2,sat(men*(.75*a.y*a.y+.42*b.y*b.y)*(.6+.6*fe))); k=mix(k,mix(uC2,uC3,.75),sat(men*(1.05*a.x*(.6+.6*fe)+.95*b.x*(.4+.8*fe)+.42*c.x)));
+  k*=1.+.05*(vn(p*120.)-.5)*sat(1.5-px*60.); s.c=k; s.rauh=.5; s.klar=1.; s.klarR=uRauh; s.huelle=.16; s.eigen=uC1*.035*uKey; }` },
+
+  scharriert: { naht: GLATT, code: /* glsl */ `
+float U_(){ return PER>99.?3.8:PER; }
+// Rauschen, das nach einem Umlauf von selbst wiederkehrt: hinten muss nichts überblendet werden. f = Dichte quer und längs
+float ru(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f.y),i=floor(g),w=g-i,u=w*w*w*(w*(w*6.-15.)+10.); float a=mod(i.x,k),b=mod(i.x+1.,k);
+  #define E(x,o) dot(h3(vec2(x,i.y+o.y)).xy*2.-1.,w-o)
+  return 1.4*mix(mix(E(a,vec2(0)),E(b,vec2(1,0)),u.x),mix(E(a,vec2(0,1)),E(b,vec2(1,1)),u.x),u.y); }
+float rw(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f.y),i=floor(g),w=g-i; w=w*w*(3.-2.*w); float a=mod(i.x,k),b=mod(i.x+1.,k); return mix(mix(h3(vec2(a,i.y)).x,h3(vec2(b,i.y)).x,w.x),mix(h3(vec2(a,i.y+1.)).x,h3(vec2(b,i.y+1.)).x,w.x),w.y); }
+float F_(){return mix(5.,12.,uFx);} // Bahnen je Einheit
+int gI=0; vec2 gW; vec4 gH;
+// Ein Block, rundum mit dem Scharriereisen behauen: Bahn über Bahn, Hieb neben Hieb, jede Bahn anders geneigt. x = Relief, y = Kennung, z = Rand der Bahn
+vec4 hieb(vec2 p){ float y=p.y*F_()+gW.x,b=floor(y),f=y-b; vec3 rb=h3(vec2(b,61.)); float K=max(1.,floor(U_()*F_()*(3.9+1.5*rb.x)+.5)),s=p.x*K/U_()+(f-.5)*(1.5+1.3*rb.y)+rb.z*7.+gW.y,i=floor(s),q=s-i;
+  vec3 z=h3(vec2(mod(i,K),b*3.+5.)); q=sat(q+(z.x-.5)*.26); float tief=(.35+.65*z.y)*(.45+.55*ss(-.35,.25,gW.x*2.))*ss(-.02,.06+.30*z.z*z.z,f)*ss(1.02,.94-.34*z.x*z.x,f); float v=1.-(1.-(q<.26?1.-q/.26:(q-.26)/.74))*tief; /* steil hinein, flach heraus: so bricht das Eisen den Stein */ return vec4(v,z.z,min(f,1.-f),z.y); }
+float H(vec2 p){ if(gI==0) gW=vec2(.55*ru(p,vec2(1.6,1.2))+.26*ru(p,vec2(6.,4.)),.70*ru(p+5.,vec2(3.,3.))+.25*ru(p+2.,vec2(11.,9.))); vec4 a=hieb(p); if(gI==0) gH=a; gI++; float en=sat(1.5-px*F_()*7.); return (.075*a.x*en+.006*ss(0.,.12,a.z)+.022*(a.w-.5)*en)/F_()+.010*ru(p+12.,vec2(3.4,3.))+(.0016*gn(p*46.)+.0012*gn(p*120.))*sat(1.5-px*60.); }
+void M(vec2 p,float h,inout S s){ gI=0; vec4 a=gH; float en=sat(1.5-px*F_()*7.),fe=sat(1.5-px*75.),wo=ru(p+9.,vec2(1.9,1.5)),mi=ru(p+3.,vec2(5.,4.)),ad=ru(p+6.,vec2(2.2,8.)),korn=vn(p*200.)-.5;
+  vec3 k=mix(uC1,uC2,sat(.34+.60*wo+.30*mi+.26*ad)); k*=1.+(.34*korn+.22*(vn(p*85.)-.5))*fe;
+  // Auf dem Grat frisch und hell, in der Furche sitzt Staub
+  k*=mix(1.,mix(.52,1.12,a.x)+.09*(a.y-.5),en); k=mix(k,uC3,.06*ss(.08,.0,a.z)); s.c=k; s.rauh=max(uRauh,.55); s.f0=.02; s.ao=mix(1.,.62+.38*a.x,en); }` },
 }
