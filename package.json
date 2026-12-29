@@ -1,0 +1,34 @@
+{
+  "name": "patina",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
+    "dev": "astro dev --host 127.0.0.1",
+    "build": "astro build",
+    "preview": "node tools/serve.mjs",
+    "bilder": "node werkzeug/standbilder.mjs",
+    "freigabe": "node tools/freigabe-pruefen.mjs && gitleaks git --redact --no-banner .",
+    "test": "node --test --test-concurrency=2 \"tests/*.test.mjs\""
+  },
+  "dependencies": {
+    "@fontsource-variable/geologica": "^6.0.1",
+    "@lucide/astro": "^1.96.0",
+    "astro": "^7.4.1"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^26.3.0",
+    "rolldown": "1.6.0",
+    "sharp": "0.35.6"
+  },
+  "overrides": {
+    "svgo": {
+      "css-select": "^7.0.0",
+      "css-what": "^8.1.0"
+    },
+    "domutils": "^4.1.2"
+  }
+}
