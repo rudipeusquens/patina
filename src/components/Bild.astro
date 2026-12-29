@@ -1,0 +1,10 @@
+---
+// Ein Material: als Kugel immer das fertige Standbild; im Raum (Vase) Standbild sofort, live gezeichnet bei Bedarf (src/lib/flaeche.ts)
+import { standbild } from '../lib/flaeche-bild'
+import VORSCHAU from '../material/vorschau.json'
+interface Props { id: string; form?: 'kugel' | 'vase'; alt?: string; /** spaeter = sofort laden, aber erst nach den wichtigen Bildern */ laden?: 'spaeter' | 'eager' }
+const { id, form = 'kugel', alt = '', laden = 'spaeter' } = Astro.props
+const url = standbild(id, form)
+---
+{form === 'kugel' ? <img class="kugel" src={url} alt={alt} width="420" height="420" decoding="async" fetchpriority={laden === 'eager' ? 'high' : 'low'} draggable="false" style={`background-image:url(${(VORSCHAU as Record<string, string>)[id]})`} onload="this.style.backgroundImage=''" />
+  : <patina-flaeche rezept={id} form={form} immer><img src={url} alt={alt} fetchpriority="high" draggable="false" /></patina-flaeche>}

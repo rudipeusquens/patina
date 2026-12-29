@@ -1,0 +1,38 @@
+---
+import '../styles/grund.css'
+import Schriftzug from '../components/Schriftzug.astro'
+interface Props { titel?: string; text?: string; ort?: 'bibliothek' | 'vergleich' | 'sammlung' }
+const { titel, text = 'Digitale Materialbibliothek: Glasuren, Metalle, Gläser, Lacke, Putze, Steine und Textilien im Tageslicht betrachten und selbst einstellen.', ort } = Astro.props
+const B = import.meta.env.BASE_URL
+---
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width" />
+    <title>{titel ? `${titel} – Patina` : 'Patina – Bibliothek für Oberflächen'}</title>
+    <meta name="description" content={text} /><meta name="theme-color" content="#e5ebee" />
+    <meta name="robots" content="noindex, nofollow, noimageindex">
+    <link rel="icon" type="image/svg+xml" href={`${B}favicon.svg`} />
+  </head>
+  <body>
+    <a class="sprung" href="#inhalt">Zum Inhalt springen</a>
+    <header class="kopf">
+      <a class="marke" href={B} aria-label="Patina, zur Bibliothek"><Schriftzug /></a>
+      <nav aria-label="Hauptnavigation">
+        <a href={`${B}#bibliothek`} aria-current={ort === 'bibliothek' ? 'page' : undefined}>Bibliothek</a>
+        <a href={`${B}vergleich/`} aria-current={ort === 'vergleich' ? 'page' : undefined}>Vergleich</a>
+        <a href={`${B}sammlung/`} aria-current={ort === 'sammlung' ? 'page' : undefined}>Sammlung<b data-zahl></b></a>
+      </nav>
+    </header>
+    <main id="inhalt" data-luft tabindex="-1" style="outline:none"><slot /></main>
+    <div class="meldung" id="meldung" role="status" hidden></div>
+    <script>
+      import '../lib/vorladen'
+      import { sammlung } from '../lib/ablage'
+      import { beiFremderAenderung } from '../lib/speicher'
+      const zahl = document.querySelector<HTMLElement>('[data-zahl]')!
+      const zeige = () => { const n = sammlung().length; zahl.textContent = n ? String(n) : '' }
+      zeige(); addEventListener('patina:geaendert', zeige); beiFremderAenderung(zeige)
+    </script>
+  </body>
+</html>

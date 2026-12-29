@@ -1,0 +1,41 @@
+---
+import Seite from '../layouts/Seite.astro'
+import { Columns2, Trash2 } from '@lucide/astro'
+const B = import.meta.env.BASE_URL
+---
+<Seite titel="Sammlung" ort="sammlung" text="Deine selbst eingestellten Oberflächen.">
+  <section class="sammlung">
+    <h1>Sammlung</h1>
+    <p class="leise">Oberflächen, die du selbst eingestellt hast. Sie bleiben in diesem Browser gespeichert.</p>
+    <ul class="kugeln" id="liste"></ul>
+    <div class="leer" id="leer" hidden><h2>Noch nichts gesammelt</h2><p class="leise">Öffne ein Material, ändere Farbe oder Struktur und speichere das Ergebnis.</p><a class="knopf voll" href={`${B}#bibliothek`}>Material aussuchen</a></div>
+  </section>
+  <template id="vorlage"><li class="kachel"><a class="oeffnen"><img class="kugel" alt="" width="420" height="420" draggable="false" /><span class="name"></span></a><span class="unten leise"></span>
+    <span class="tun"><a class="knopf nur-icon" title="Vergleichen"><Columns2 size={18} /></a><button type="button" class="knopf nur-icon" title="Löschen"><Trash2 size={18} /></button></span></li></template>
+</Seite>
+<style is:global>
+  .sammlung { padding: 28px var(--rand) 0; } .sammlung h1 { font-size: 46px; margin-bottom: 10px; } .sammlung .kugeln { margin-top: 36px; }
+  .kachel { position: relative; } .kachel .tun { position: absolute; top: 0; right: 0; display: flex; gap: 6px; opacity: 0; transition: opacity .15s; } .kachel:hover .tun, .tun:focus-within { opacity: 1; }
+  .kachel img:not([src]) { visibility: hidden; } .leer { padding: 48px 0; display: grid; gap: 14px; justify-items: start; }
+</style>
+<script>
+  import { sammlung, sammlungSetzen, verwerfen, type Variante } from '../lib/ablage'
+  import { kugelbild } from '../lib/kugelbild'
+  import { beiFremderAenderung } from '../lib/speicher'
+  import { melde } from '../lib/meldung'
+  import { alsSuche, ausText, farbname, materialVon } from '../material/rezept'
+  const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!
+  const B = import.meta.env.BASE_URL, bilder = new Map<string, Promise<string>>()
+  function kachel(v: Variante) {
+    const r = ausText(v.rezept)!, li = ($('#vorlage') as unknown as HTMLTemplateElement).content.firstElementChild!.cloneNode(true) as HTMLElement
+    li.dataset.id = v.id; li.querySelector('.name')!.textContent = v.name; li.querySelector('.unten')!.textContent = `${materialVon(r).name}, ${farbname(r).replace(/^Eigene Farbe.*/, 'eigene Farbe')}`
+    li.querySelector<HTMLAnchorElement>('.oeffnen')!.href = `${B}material/${r.id}/${alsSuche(r)}`
+    const [gegen, weg] = li.querySelectorAll<HTMLElement>('.tun > *'); (gegen as HTMLAnchorElement).href = `${B}vergleich/?a=${encodeURIComponent(v.rezept)}&b=${r.id}`; gegen.ariaLabel = `${v.name} mit dem Original vergleichen`; weg.ariaLabel = `${v.name} löschen`
+    weg.onclick = () => { const vorher = sammlung(); verwerfen(v.id); zeigen(); melde(`„${v.name}“ gelöscht`, { name: 'Rückgängig', tun: () => { sammlungSetzen(vorher); zeigen() } }) }
+    if (!bilder.has(v.rezept)) bilder.set(v.rezept, kugelbild(r))
+    bilder.get(v.rezept)!.then((url) => { li.querySelector('img')!.src = url })
+    return li
+  }
+  function zeigen() { const l = sammlung(); $('#liste').replaceChildren(...l.map(kachel)); $('#leer').hidden = l.length > 0 }
+  zeigen(); beiFremderAenderung(zeigen)
+</script>

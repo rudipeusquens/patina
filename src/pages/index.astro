@@ -1,0 +1,102 @@
+---
+import Seite from '../layouts/Seite.astro'
+import Bild from '../components/Bild.astro'
+import { Search, X } from '@lucide/astro'
+import { MATERIALIEN, FAMILIEN, FARBTOENE, GLANZGRADE } from '../material/daten'
+const B = import.meta.env.BASE_URL
+const zahl = (f: string) => MATERIALIEN.filter((m) => m.familie === f).length
+// Reihenfolge: jede Familie gleichmäßig über die ganze Wand verteilt, damit benachbarte Kugeln kontrastieren
+const gemischt = Object.keys(FAMILIEN).flatMap((f, k) => MATERIALIEN.filter((m) => m.familie === f).map((m, i, l) => ({ m, ort: (i + ((k * 3) % 7) / 7) / l.length }))).sort((a, b) => a.ort - b.ort).map((x) => x.m)
+---
+<Seite ort="bibliothek">
+  <section class="ansage" aria-labelledby="titel">
+    <h1 id="titel">Oberflächen, die auf Licht antworten</h1>
+    <p>{MATERIALIEN.length} Materialien aus unserer Werkstatt. Such dir eins aus, dreh es im Tageslicht und stell Farbe und Struktur ein.</p>
+  </section>
+
+  <section id="bibliothek" aria-labelledby="bib">
+    <h2 id="bib" class="nur-vorlesen">Bibliothek</h2>
+    <p id="anzahl" class="nur-vorlesen" role="status">{MATERIALIEN.length} Materialien</p>
+    <div class="filter">
+      <div class="familien" role="group" aria-label="Familie">
+        <button type="button" data-familie="" aria-pressed="true">Alle</button>
+        {Object.entries(FAMILIEN).map(([k, f]) => <button type="button" data-familie={k} aria-pressed="false">{f.name}<small>{zahl(k)}</small></button>)}
+      </div>
+      <div class="toene" role="group" aria-label="Farbton">
+        {Object.entries(FARBTOENE).map(([k, f]) => <button type="button" data-ton={k} aria-pressed="false" aria-label={f.name} title={f.name} style={`--t:${f.farbe}`}></button>)}
+      </div>
+      <label class="glanz"><select aria-label="Glanzgrad" id="glanz" class="feld"><option value="">Jeder Glanzgrad</option>{Object.entries(GLANZGRADE).map(([k, n]) => <option value={k}>{n}</option>)}</select></label>
+      <button type="button" class="knopf blank nur-icon" id="leeren" aria-label="Filter löschen" title="Filter löschen" hidden><X size={18} /></button>
+      <label class="suche"><Search size={18} /><input aria-label="Materialien durchsuchen" id="suche" class="feld" type="search" placeholder="Material suchen" autocomplete="off" /></label>
+    </div>
+    <ul class="kugeln" id="wand">
+      {gemischt.map((m, i) => (
+        <li class="kachel" data-id={m.id} data-familie={m.familie} data-ton={m.ton} data-glanz={m.glanz} data-suche={`${m.name} ${FAMILIEN[m.familie].name} ${FAMILIEN[m.familie].einzahl} ${m.einsatz} ${m.daten.traeger} ${m.farben.map((f) => f.name).join(' ')} ${m.text}`.toLowerCase()}>
+          <a href={`${B}material/${m.id}/`}><Bild id={m.id} laden={i < 10 ? 'eager' : 'spaeter'} /><span class="name">{m.name}</span></a>
+          <span class="unten leise">{FAMILIEN[m.familie].einzahl}, {GLANZGRADE[m.glanz].toLowerCase()}</span>
+        </li>))}
+    </ul>
+    <div class="leer" id="leer" hidden><h3>Keine Oberfläche passt zu dieser Auswahl</h3><p class="leise">Nimm einen Filter heraus oder such nach einem Einsatz wie „Waschtisch“.</p><button type="button" class="knopf" id="leeren2">Filter löschen</button></div>
+  </section>
+</Seite>
+<style is:global>
+  .ansage { display: flex; align-items: flex-end; justify-content: space-between; gap: 48px; padding: 24px var(--rand) 14px; }
+  .ansage h1 { font-size: clamp(42px, 4.2vw, 76px); letter-spacing: -.045em; line-height: 1; font-weight: 250; max-width: 13em; }
+  .ansage p { max-width: 36ch; flex: none; font-size: 16px; padding-bottom: 6px; }
+
+  #bibliothek { position: relative; padding: 14px var(--rand) 0; }
+  .suche { position: relative; flex: none; width: clamp(200px, 100vw - 1240px, 270px); margin-left: auto; } .suche svg { position: absolute; left: 12px; top: 11px; } .suche .feld { padding-left: 38px; }
+  .filter { position: sticky; top: var(--kopf); z-index: 10; display: flex; align-items: center; gap: 24px; padding: 14px var(--rand); margin: 10px calc(-1 * var(--rand)) 20px; } 
+  /* Klebt die Filterzeile oben, liegt hinter ihr und der Kopfzeile eine gemeinsame Milchglasfläche: zwei einzelne hätten eine sichtbare Kante */
+  .filter.klebt::before { content: ''; position: absolute; z-index: -1; inset: calc(-1 * var(--kopf)) 0 0; background: var(--milchglas); -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5); }
+  body:has(.filter.klebt) .kopf { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .familien { display: flex; gap: 2px; margin-left: -12px; }
+  .familien button { min-height: 38px; padding: 0 12px; border-radius: 6px; } .familien button:hover { background: rgb(21 27 51 / .07); }
+  .familien small { margin-left: 6px; font-size: 13px; color: var(--grau); } .familien [aria-pressed='true'] { background: var(--kobalt); color: #fff; } .familien [aria-pressed='true'] small { color: #fff; }
+  .toene { display: flex; gap: 8px; } .toene button { width: 26px; height: 26px; border-radius: 50%; background: var(--t); border: 1px solid rgb(21 27 51 / .35); } .toene [aria-pressed='true'] { outline: 2px solid var(--kobalt); outline-offset: 3px; }
+  .glanz { width: 172px; flex: none; } #leeren { flex: none; margin-inline: -16px; }
+  /* Schmaler: Familien und Suche oben, die übrigen Filter darunter */
+  @media (max-width: 1439px) { .filter { display: grid; grid-template-columns: auto auto 1fr 230px; gap: 10px 24px; } .familien { grid-column: 1 / -2; } .suche { grid-area: 1 / -2; width: 100%; } }
+
+  .leer { padding: 72px 0; display: grid; gap: 12px; justify-items: start; }
+</style>
+<script>
+  import { FAMILIEN, FARBTOENE, GLANZGRADE } from '../material/daten'
+  const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!
+  const wand = $('#wand'), kacheln = [...wand.querySelectorAll<HTMLElement>('.kachel')], suche = $<HTMLInputElement>('#suche'), glanz = $<HTMLSelectElement>('#glanz')
+  const z = { familie: '', ton: '', glanz: '', q: '' }
+  const lesen = () => { const p = new URLSearchParams(location.search); const ein = (k: string, erlaubt: object) => { const v = p.get(k) ?? ''; return Object.hasOwn(erlaubt, v) ? v : '' }
+    z.familie = ein('familie', FAMILIEN); z.ton = ein('ton', FARBTOENE); z.glanz = ein('glanz', GLANZGRADE); z.q = p.get('q') ?? '' }
+  function zeigen() {
+    const worte = z.q.toLowerCase().split(/\s+/).filter(Boolean); let n = 0
+    for (const k of kacheln) { const an = (!z.familie || k.dataset.familie === z.familie) && (!z.ton || k.dataset.ton === z.ton) && (!z.glanz || k.dataset.glanz === z.glanz) && worte.every((w) => k.dataset.suche!.includes(w)); k.hidden = !an; if (an) n++ }
+    for (const b of document.querySelectorAll<HTMLElement>('[data-familie][aria-pressed]')) b.ariaPressed = String(b.dataset.familie === z.familie)
+    for (const b of document.querySelectorAll<HTMLElement>('.toene button')) b.ariaPressed = String(b.dataset.ton === z.ton)
+    if (suche.value !== z.q) suche.value = z.q
+    glanz.value = z.glanz
+    $('#anzahl').textContent = n === 1 ? '1 Material' : `${n} Materialien`
+    $('#leer').hidden = n > 0; $('#leeren').hidden = !(z.familie || z.ton || z.glanz || z.q)
+  }
+  function setze(neu: Partial<typeof z>) {
+    Object.assign(z, neu)
+    const p = new URLSearchParams(location.search)
+    for (const [k, v] of Object.entries(z)) if (v) p.set(k, v); else p.delete(k)
+    history.replaceState(null, '', `${location.pathname}${p.size ? `?${p}` : ''}${location.hash}`)
+    zeigen()
+  }
+  document.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!b) return
+    if (b.dataset.familie !== undefined) setze({ familie: b.dataset.familie })
+    else if (b.dataset.ton) setze({ ton: z.ton === b.dataset.ton ? '' : b.dataset.ton })
+    else if (b.id.startsWith('leeren')) { setze({ familie: '', ton: '', glanz: '', q: '' }); suche.focus({ preventScroll: true }) }
+  })
+  suche.addEventListener('input', () => setze({ q: suche.value.trim() ? suche.value : '' }))
+  glanz.addEventListener('change', () => setze({ glanz: glanz.value }))
+  addEventListener('popstate', () => { lesen(); zeigen() })
+  const leiste = $('.filter'), kopf = $('.kopf').offsetHeight, klebt = () => leiste.classList.toggle('klebt', leiste.getBoundingClientRect().top <= kopf)
+  addEventListener('scroll', klebt, { passive: true }); addEventListener('resize', klebt); klebt()
+  lesen(); zeigen()
+  // Geteilte Filterlinks führen direkt zur Bibliothek
+  const frisch = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'navigate'
+  if (frisch && !location.hash && !scrollY && (z.familie || z.ton || z.glanz || z.q)) $('#bibliothek').scrollIntoView({ behavior: 'instant' })
+</script>

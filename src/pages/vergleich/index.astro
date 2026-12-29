@@ -1,0 +1,118 @@
+---
+import Seite from '../../layouts/Seite.astro'
+import { Circle, Amphora, Waves, ArrowLeftRight, ChevronDown, Search, X, ChevronsLeftRight } from '@lucide/astro'
+const formen = [['vase', 'Vase', Amphora], ['koerper', 'Kugel', Circle], ['welle', 'Welle', Waves]] as const
+---
+<Seite titel="Vergleich" ort="vergleich" text="Zwei Oberflächen auf derselben Vase vergleichen.">
+  <section class="gegen">
+    <h1 class="nur-vorlesen">Zwei Materialien vergleichen</h1>
+    <div class="wahl">
+      <button type="button" class="seite" data-seite="a"><span class="mini"></span><b></b><ChevronDown size={18} /></button>
+      <button type="button" class="knopf nur-icon" id="tausch" aria-label="Seiten tauschen" title="Seiten tauschen"><ArrowLeftRight size={18} /></button>
+      <button type="button" class="seite" data-seite="b"><span class="mini"></span><b></b><ChevronDown size={18} /></button>
+    </div>
+    <div class="flaeche" id="flaeche">
+      <img data-bild="a" alt="" draggable="false" /><img data-bild="b" alt="" draggable="false" />
+      <canvas id="bild" aria-hidden="true" hidden></canvas>
+      <div class="trenner" id="trenner" tabindex="0" role="slider" aria-label="Trennlinie" aria-valuemin="0" aria-valuemax="100"><span><ChevronsLeftRight size={20} /></span></div>
+      <div class="leisten">
+        <div class="umschalter" role="group" aria-label="Form">{formen.map(([k, n, I]) => <button type="button" data-form={k}><I size={16} />{n}</button>)}</div>
+      </div>
+    </div>
+  </section>
+  <section class="werte"><h2>Unterschiede</h2><table><thead><tr><th scope="col">Eigenschaft</th><th scope="col" data-kopf="a"></th><th scope="col" data-kopf="b"></th></tr></thead><tbody id="tabelle"></tbody></table></section>
+  <dialog id="waehler" aria-labelledby="wtitel">
+    <div class="wkopf"><h2 id="wtitel">Material wählen</h2><button type="button" class="knopf blank nur-icon" id="wzu" aria-label="Schließen"><X size={20} /></button></div>
+    <label class="suche"><Search size={18} /><input aria-label="Materialien durchsuchen" id="wsuche" class="feld" type="search" placeholder="Name oder Familie" autocomplete="off" /></label>
+    <div class="wliste" id="wliste"></div>
+  </dialog>
+</Seite>
+<style is:global>
+  .gegen { display: flex; flex-direction: column; height: calc(100vh - var(--kopf)); min-height: 600px; max-height: 1100px; }
+  .wahl { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 4px var(--rand) 14px; }
+  .seite { display: flex; align-items: center; gap: 12px; padding: 5px 12px 5px 5px; border-radius: 8px; justify-self: start; min-width: 0; max-width: 100%; } .seite:hover { background: rgb(21 27 51 / .07); } .seite b { font-weight: 300; font-size: 26px; letter-spacing: -.02em; font-variation-settings: 'SHRP' 100; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .seite[data-seite='b'] { justify-self: end; }
+  .mini patina-flaeche { width: 46px; height: 46px; }
+  .flaeche { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--scherben); cursor: grab; touch-action: none; } .flaeche.zieht { cursor: grabbing; }
+  .flaeche > img, .flaeche > canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .flaeche > img { object-fit: cover; } .flaeche > img[data-bild='b'] { clip-path: inset(0 0 0 var(--t, 50%)); }
+  .trenner { position: absolute; top: 0; bottom: 0; left: var(--t, 50%); width: 44px; margin-left: -22px; cursor: ew-resize; touch-action: none; display: grid; place-items: center; } .trenner::before { content: ''; position: absolute; left: 21px; width: 2px; top: 0; bottom: 0; background: var(--weiss); } .trenner span { position: relative; width: 44px; height: 44px; border-radius: 50%; background: var(--weiss); color: var(--kobalt); display: grid; place-items: center; } .trenner:focus-visible { outline: none; } .trenner:focus-visible span { outline: 3px solid var(--kobalt); outline-offset: 3px; }
+  .leisten { position: absolute; left: var(--rand); right: var(--rand); bottom: 24px; display: flex; justify-content: center; pointer-events: none; } .leisten .umschalter { background: rgb(229 235 238 / .88); pointer-events: auto; }
+  .werte { padding: 64px var(--rand) 0; } .werte table { width: 100%; border-collapse: collapse; margin-top: 18px; table-layout: fixed; } .werte th, .werte td { text-align: left; padding: 12px 24px 12px 0; border-top: 1px solid var(--scherben); font-weight: 400; vertical-align: top; } .werte thead th { border: 0; font-weight: 500; } .werte th:first-child { width: 22%; color: var(--grau); } .werte tr.gleich td { color: var(--grau); } .werte tr:not(.gleich) td { font-weight: 500; }
+  #waehler { width: min(860px, 92vw); height: min(720px, 86vh); } #waehler[open] { display: flex; flex-direction: column; } .wkopf { display: flex; justify-content: space-between; align-items: center; padding: 20px 20px 12px 28px; } .wkopf h2 { font-size: 26px; }
+  .suche { position: relative; margin: 0 28px 14px; } .suche svg { position: absolute; left: 12px; top: 11px; } .suche .feld { padding-left: 38px; }
+  .wliste { flex: 1; overflow-y: auto; padding: 4px 28px 28px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px 12px; align-content: start; } .wliste button { display: grid; gap: 6px; align-content: start; text-align: center; padding: 8px 4px; border-radius: 8px; font-size: 14px; line-height: 1.3; } .wliste button:hover { background: var(--kaolin); } .wliste [aria-pressed='true'] { background: #e6ecfa; } .wliste patina-flaeche { width: 104px; height: 104px; margin: 0 auto; } .wliste p { grid-column: 1 / -1; }
+</style>
+<script>
+  import { flaeche, takt, aufloesung, standbild, ruheVon, ruhigeBewegung, type Zeichenbar } from '../../lib/flaeche'
+  import { motor } from '../../material/motor'
+  import { MATERIALIEN, FAMILIEN, GLANZGRADE, type Form } from '../../material/daten'
+  import { alsText, ausText, materialVon, farbname, istStandard, type Rezept } from '../../material/rezept'
+  import { sammlung } from '../../lib/ablage'
+  import { ziehen } from '../../lib/ziehen'
+  const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!
+  type Seite = 'a' | 'b'
+  const p = new URLSearchParams(location.search), FORMEN = ['vase', 'koerper', 'welle']
+  const a0 = ausText(p.get('a')) ?? { id: 'seladon' }
+  // Ohne Gegenstück: das nächste Material einer anderen Familie
+  const partner = () => { const i = MATERIALIEN.findIndex((m) => m.id === a0.id), f = MATERIALIEN[i].familie; return { id: [...MATERIALIEN.slice(i), ...MATERIALIEN].find((m) => m.familie !== f)!.id } }
+  const paar: Record<Seite, Rezept> = { a: a0, b: ausText(p.get('b')) ?? partner() }
+  let form = (FORMEN.includes(p.get('form') ?? '') ? p.get('form') : 'vase') as Form, dreh: [number, number] = [0, 0]
+  let t = Math.min(100, Math.max(0, Number(p.get('t') ?? 50) || (p.get('t') === '0' ? 0 : 50)))
+  const el = $('#flaeche'), c = $<HTMLCanvasElement>('#bild'), trenner = $('#trenner')
+  let licht = ruheVon(form), ziel = ruheVon(form), zuletzt = 0
+  const name = (r: Rezept) => (istStandard(r) ? materialVon(r).name : `${materialVon(r).name}, ${farbname(r)}`)
+
+  const z: Zeichenbar = { sichtbar: true, zeichne(q, jetzt) {
+    const m = motor(); if (!m.da) { c.hidden = true; el.dataset.zustand = 'standbild'; return false }
+    if (m.unmoeglich(paar.a, form) || m.unmoeglich(paar.b, form)) { c.hidden = true; el.dataset.zustand = 'standbild'; return false }
+    const a = m.bereit(paar.a, form), b = m.bereit(paar.b, form); if (!a || !b) return true
+    const dx = ziel[0] - licht[0], dy = ziel[1] - licht[1], rest = Math.hypot(dx, dy), k = rest < 0.006 || ruhigeBewegung.matches ? 1 : m.weich ? 0.6 : 0.2
+    licht = [licht[0] + dx * k, licht[1] + dy * k]
+    const bewegt = rest >= 0.006 || jetzt - zuletzt < 180, { W, H, rw, rh } = aufloesung(el.clientWidth, el.clientHeight, q, bewegt), s = t / 100
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H }
+    const x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'
+    for (const [r, von, bis] of [[paar.a, 0, s], [paar.b, s, 1]] as const) {
+      if (bis - von < 0.0005) continue
+      m.zeichne({ rezept: r, form, licht, dreh, w: rw, h: rh, schnitt: [von, bis] })
+      x.drawImage(m.canvas, rw * von, 0, rw * (bis - von), rh, W * von, 0, W * (bis - von), H)
+    }
+    c.hidden = false; el.dataset.zustand = 'live'; return bewegt
+  } }
+  const los = () => { zuletzt = performance.now(); takt.an(z) }
+  const schreib = () => { const n = new URLSearchParams({ a: alsText(paar.a), b: alsText(paar.b) }); if (form !== 'vase') n.set('form', form); if (Math.round(t) !== 50) n.set('t', String(Math.round(t))); history.replaceState(null, '', `${location.pathname}?${n}`) }
+  const schieb = (v: number, sichern = true) => { t = Math.min(100, Math.max(0, v)); el.style.setProperty('--t', `${t}%`); trenner.ariaValueNow = String(Math.round(t)); trenner.ariaValueText = `${Math.round(t)} % ${name(paar.a)}`; los(); if (sichern) schreib() }
+  function zeigen() {
+    for (const s of ['a', 'b'] as Seite[]) {
+      const r = paar[s], k = $(`.seite[data-seite=${s}]`); k.querySelector('b')!.textContent = name(r); k.ariaLabel = `${s === 'a' ? 'Links' : 'Rechts'}: ${name(r)}. Anderes Material wählen`; k.querySelector('.mini')!.replaceChildren(flaeche(alsText(r), 'kugel'))
+      $<HTMLImageElement>(`[data-bild=${s}]`).src = standbild(r.id, 'vase'); $(`[data-kopf=${s}]`).textContent = name(r)
+    }
+    const A = materialVon(paar.a), M = materialVon(paar.b), zeile = (n: string, f: (m: typeof A) => string) => [n, f(A), f(M)]
+    $('#tabelle').replaceChildren(...[zeile('Familie', (m) => FAMILIEN[m.familie].einzahl), zeile('Glanzgrad', (m) => `${GLANZGRADE[m.glanz]}, ${m.daten.ge}`), zeile('Träger', (m) => m.daten.traeger), zeile('Größtes Format', (m) => m.daten.maxformat), zeile('Außenbereich', (m) => m.daten.aussen), zeile('Brandverhalten', (m) => m.daten.brand), zeile('Pflege', (m) => m.daten.pflege), zeile('Fertigung', (m) => `${m.tage} Werktage`)].map(([n, x, y]) => {
+      const tr = document.createElement('tr'); tr.className = x === y ? 'gleich' : ''; const th = Object.assign(document.createElement('th'), { scope: 'row', textContent: n }); tr.append(th, ...[x, y].map((v) => Object.assign(document.createElement('td'), { textContent: v }))); return tr }))
+    for (const b of document.querySelectorAll<HTMLElement>('[data-form]:not(patina-flaeche)')) b.ariaPressed = String(b.dataset.form === form)
+    schieb(t)
+  }
+  const dreher = ziehen(el, { form: () => form, dreh: () => dreh, setze: (d) => { dreh = d; los() }, licht: (x, y) => { if (!zieht) { ziel = [x, y]; los() } } })
+  el.addEventListener('pointermove', (e) => { if (!zieht) return; const r = el.getBoundingClientRect(); schieb(((e.clientX - r.left) / r.width) * 100, false) })
+  el.addEventListener('pointerleave', () => { ziel = ruheVon(form); los() })
+  let zieht = false
+  trenner.addEventListener('pointerdown', (e) => { zieht = true; trenner.setPointerCapture(e.pointerId) })
+  const lass = () => { if (zieht) { zieht = false; schreib() } }
+  trenner.addEventListener('pointerup', lass); trenner.addEventListener('pointercancel', lass)
+  trenner.addEventListener('keydown', (e) => { const v = ({ ArrowLeft: t - 2, ArrowDown: t - 2, ArrowRight: t + 2, ArrowUp: t + 2, PageDown: t - 10, PageUp: t + 10, Home: 0, End: 100 } as Record<string, number>)[e.key]; if (v === undefined) return; e.preventDefault(); schieb(v) })
+  $('#tausch').onclick = () => { [paar.a, paar.b] = [paar.b, paar.a]; zeigen() }
+  for (const b of document.querySelectorAll<HTMLElement>('button[data-form]')) b.onclick = () => { form = b.dataset.form as Form; dreher.halt(); dreh = [0, 0]; licht = ruheVon(form); ziel = ruheVon(form); zeigen() }
+
+  // Materialwahl
+  const d = $<HTMLDialogElement>('#waehler'), ws = $<HTMLInputElement>('#wsuche'); let seite: Seite = 'a'
+  function liste() {
+    const worte = ws.value.toLowerCase().split(/\s+/).filter(Boolean), passt = (s: string) => worte.every((w) => s.toLowerCase().includes(w))
+    const alle = [...sammlung().map((v) => ({ r: v.rezept, n: v.name, s: `${v.name} ${materialVon(ausText(v.rezept)!).name}` })), ...MATERIALIEN.map((m) => ({ r: m.id, n: m.name, s: `${m.name} ${FAMILIEN[m.familie].name} ${FAMILIEN[m.familie].einzahl}` }))].filter((x) => passt(x.s))
+    $('#wliste').replaceChildren(...alle.map((x) => { const b = Object.assign(document.createElement('button'), { type: 'button', ariaPressed: String(x.r === alsText(paar[seite])) }); b.dataset.nimm = x.r; b.append(flaeche(x.r, 'kugel'), x.n); b.onclick = () => { paar[seite] = ausText(x.r)!; d.close(); zeigen() }; return b }), ...(alle.length ? [] : [Object.assign(document.createElement('p'), { className: 'leise', textContent: 'Kein Material gefunden. Versuch es mit einer Familie wie „Glas“.' })]))
+  }
+  for (const b of document.querySelectorAll<HTMLElement>('.seite')) b.onclick = () => { seite = b.dataset.seite as Seite; $('#wtitel').textContent = seite === 'a' ? 'Material für die linke Seite' : 'Material für die rechte Seite'; ws.value = ''; liste(); d.showModal(); ws.focus() }
+  ws.oninput = liste; $('#wzu').onclick = () => d.close()
+  d.addEventListener('click', (e) => { if (e.target === d) d.close() }); d.addEventListener('close', () => $(`.seite[data-seite=${seite}]`).focus())
+  const pruefe = () => { $('.leisten').hidden = !motor().da }
+  new ResizeObserver(los).observe(el); motor().beiWechsel(() => { pruefe(); los() }); pruefe()
+  zeigen()
+</script>

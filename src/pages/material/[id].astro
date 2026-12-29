@@ -1,0 +1,194 @@
+---
+import Seite from '../../layouts/Seite.astro'
+import Bild from '../../components/Bild.astro'
+import { ChevronLeft, Circle, Amphora, Waves, Columns2, Link, Download, RotateCcw, Trash2, Plus, Bookmark, Dices } from '@lucide/astro'
+import { MATERIALIEN, FAMILIEN, GLANZGRADE } from '../../material/daten'
+import { hexLin } from '../../material/rezept'
+export function getStaticPaths() { return MATERIALIEN.map((m) => ({ params: { id: m.id }, props: { m } })) }
+const { m } = Astro.props
+const B = import.meta.env.BASE_URL
+const formen = [['vase', 'Vase', Amphora], ['koerper', 'Kugel', Circle], ['welle', 'Welle', Waves]] as const
+const regler = [['glanz', 'Glanz', 0, 100, '%'], ['struktur', 'Struktur', 0, 100, '%'], ['massstab', 'Maßstab', 50, 200, '%'], ['effekt', m.effekt, 0, 100, '%']] as const
+// Passend: aus jeder anderen Familie das Material, das farblich am nächsten liegt, aber anders glänzt
+const ab = (x: typeof m) => { const a = hexLin(x.farben[0].c[0]), b = hexLin(m.farben[0].c[0]); const n = (v: number[]) => { const s = Math.hypot(...v) + 0.05; return v.map((c) => c / s) }; const p = n(a), q = n(b); return Math.hypot(...p.map((c, i) => c - q[i])) + (x.glanz === m.glanz ? 0.25 : 0) }
+const passend = Object.keys(FAMILIEN).filter((f) => f !== m.familie).map((f) => MATERIALIEN.filter((x) => x.familie === f).sort((x, y) => ab(x) - ab(y))[0]).sort((x, y) => ab(x) - ab(y)).slice(0, 5)
+const daten = [['Träger', m.daten.traeger], ['Schicht', m.daten.dicke], ['Glanzgrad', `${GLANZGRADE[m.glanz]}, ${m.daten.ge}`], ['Größtes Format', m.daten.maxformat], ['Außenbereich', m.daten.aussen], ['Brandverhalten', m.daten.brand], ['Pflege', m.daten.pflege], ['Fertigung', `${m.tage} Werktage`]]
+---
+<Seite titel={m.name} text={m.text} ort="bibliothek">
+  <div class="werkbank" id="werkbank" data-id={m.id}>
+    <div class="schau">
+      <div class="koerper" id="schau" tabindex="0" role="application" aria-label={`${m.name}, dreidimensionale Ansicht. Pfeiltasten links und rechts drehen, mit Umschalttaste bewegen die Pfeiltasten das Licht.`}>
+        <Bild id={m.id} form="vase" laden="eager" alt={`Vase, Oberfläche ${m.name}`} />
+      </div>
+      <a class="knopf zurueck" id="zurueck" href={`${B}#bibliothek`}><ChevronLeft size={18} />Bibliothek</a>
+      <p class="hinweis" id="hinweis">Ziehen dreht, der Zeiger bewegt das Licht</p>
+      <div class="leisten">
+        <div class="umschalter" role="group" aria-label="Form">{formen.map(([k, n, I]) => <button type="button" data-form={k} aria-pressed={String(k === 'vase')}><I size={16} />{n}</button>)}</div>
+      </div>
+    </div>
+    <aside class="tafel" aria-label="Einstellungen">
+      <header><h1>{m.name}</h1><p class="leise">{m.text}</p></header>
+      <p class="ersatz leise" id="ersatz" hidden>Dieser Browser stellt kein WebGL bereit. Du siehst das Standbild, die Regler gelten trotzdem für Link und Sammlung.</p>
+      <fieldset class="farben">
+        <legend>Farbe <output id="farbname">{m.farben[0].name}</output></legend>
+        <div>
+          {m.farben.map((f, i) => <button type="button" data-farbe={f.c[0]} aria-pressed={String(!i)} aria-label={f.name} title={f.name} style={['dichroit', 'anlasstitan', 'oelfilm', 'opal', 'hologramm'].includes(m.id) ? `--a:${f.c[0]};--b:${f.c[0]}` : `--a:${f.c[0]};--b:${f.c[1]}`}></button>)}
+          <label class="eigene" title="Eigene Farbe wählen"><Plus size={17} /><span class="nur-vorlesen">Eigene Farbe wählen</span><input type="color" id="eigene" value={m.farben[0].c[0]} /></label>
+        </div>
+      </fieldset>
+      <div class="regler">
+        {regler.map(([k, n, a, b, e]) => <label><span>{n}</span><output id={`w-${k}`}>{m.werte[k]} {e}</output><input type="range" aria-label={n} data-regler={k} min={a} max={b} value={m.werte[k]} /></label>)}
+      </div>
+      <div class="reihe">
+        <button type="button" class="knopf" id="zufall"><Dices size={18} />Zufall</button>
+        <button type="button" class="knopf" id="zuruecksetzen"><RotateCcw size={17} />Zurücksetzen</button>
+      </div>
+      <div class="ablegen">
+        <h2>In die Sammlung</h2>
+        <form id="speichern"><input class="feld" id="vname" maxlength="40" aria-label="Name" placeholder="Name" autocomplete="off" /><button class="knopf voll"><Bookmark size={17} />Speichern</button></form>
+        <ul class="varianten" id="varianten" aria-label={`${m.name} in deiner Sammlung`}></ul>
+      </div>
+      <div class="aktionen">
+        <a class="knopf" id="vergleichen" href={`${B}vergleich/?a=${m.id}`}><Columns2 size={18} />Vergleichen</a>
+        <button type="button" class="knopf" id="link"><Link size={18} />Link</button>
+        <button type="button" class="knopf" id="png"><Download size={18} />Bild</button>
+      </div>
+    </aside>
+  </div>
+  <section class="mehr">
+    <div><h2>Technische Daten</h2><p class="leise">Einsatz: {m.einsatz}.</p></div>
+    <dl>{daten.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+  </section>
+  <section class="passend"><h2>Passt dazu</h2>
+    <ul>{passend.map((p) => <li><a href={`${B}material/${p.id}/`}><Bild id={p.id} /><b>{p.name}</b><span class="leise">{FAMILIEN[p.familie].einzahl}</span></a></li>)}</ul>
+  </section>
+  <template id="muell"><Trash2 size={16} /></template>
+</Seite>
+<style is:global>
+  .werkbank { display: grid; grid-template-columns: minmax(0, 1fr) 392px; height: calc(100vh - var(--kopf)); min-height: 700px; max-height: 1100px; }
+  .schau { position: relative; min-width: 0; }
+  .koerper { position: absolute; inset: 0; cursor: grab; touch-action: none; } .koerper.zieht { cursor: grabbing; } .koerper:focus-visible { outline-offset: -4px; }
+  .koerper patina-flaeche { height: 100%; }
+  /* Das Standbild zeigt nur die Vase: bis zum ersten Live-Bild lieber leerer Grund als der falsche Körper */
+  .koerper.andere { background: #d5dce1; } .koerper.andere patina-flaeche:not([data-zustand='live']) > img { visibility: hidden; }
+  .zurueck { position: absolute; left: 20px; top: 16px; border-color: transparent; }
+  .hinweis { position: absolute; right: 24px; top: 16px; min-height: 40px; display: flex; align-items: center; padding: 0 14px; border-radius: 6px; background: rgb(249 251 252 / .82); font-size: 14px; pointer-events: none; transition: opacity .4s; } .hinweis.weg { opacity: 0; }
+  .leisten { position: absolute; left: 24px; right: 24px; bottom: 24px; display: flex; justify-content: center; pointer-events: none; }
+  .leisten .umschalter { background: rgb(229 235 238 / .88); pointer-events: auto; }
+  .tafel { background: var(--weiss); padding: 26px 28px 24px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; }
+  .tafel h1 { font-size: 33px; margin-bottom: 10px; hyphens: auto; }
+  .tafel fieldset { border: 0; padding: 0; } .tafel legend, .regler span { font-weight: 500; } .tafel output { font-weight: 400; color: var(--grau); } .tafel legend { padding: 0; margin-bottom: 10px; } .tafel legend output { margin-left: 8px; }
+  .farben > div { display: flex; gap: 10px; }
+  .farben button, .eigene { width: 44px; height: 44px; border-radius: 5px; background: linear-gradient(135deg, var(--a) 50%, var(--b) 50%); border: 1px solid rgb(21 27 51 / .28); }
+  .farben [aria-pressed='true'], .eigene.an { outline: 2px solid var(--kobalt); outline-offset: 2px; }
+  .eigene { position: relative; display: grid; place-items: center; background: none; border: 1px dashed #83929a; cursor: pointer; } .eigene.an { background: var(--a); border-style: solid; } .eigene.an svg { display: none; } .eigene input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; } .eigene:focus-within { outline: 2px solid var(--kobalt); outline-offset: 3px; }
+  .regler { display: grid; gap: 8px; } .regler label { display: grid; grid-template-columns: 1fr auto; }  .regler input { grid-column: 1 / -1; }
+  .reihe { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .ablegen { display: grid; gap: 10px; } .ablegen h2 { font-size: 15px; font-weight: 500; letter-spacing: 0; font-variation-settings: 'SHRP' 0; } .ablegen form { display: flex; gap: 8px; } .ablegen .feld { min-width: 0; }
+  .varianten { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; } .varianten:empty { display: none; }
+  .varianten li { display: flex; align-items: center; border: 1px solid var(--scherben); border-radius: 6px; } .varianten li.an { border-color: var(--kobalt); background: #e6ecfa; }
+  .varianten button { min-height: 34px; padding: 0 10px; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .varianten button + button { padding: 0 9px 0 4px; display: grid; place-items: center; color: var(--grau); } .varianten button + button:hover { color: var(--kobalt); }
+  .aktionen { margin-top: auto; display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 8px; } .aktionen .knopf { padding: 0 8px; }
+  .ersatz { font-size: 14px; }
+  .mehr { display: grid; grid-template-columns: 1fr 2fr; gap: 48px; padding: 72px var(--rand) 0; } .mehr h2 { margin-bottom: 12px; }
+  .mehr dl { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; } .mehr dl div { display: grid; grid-template-columns: 150px 1fr; padding: 11px 0; border-top: 1px solid var(--scherben); } .mehr dt { color: var(--grau); }
+  .passend { padding: 72px var(--rand) 0; } .passend ul { list-style: none; padding: 0; margin-top: 24px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 24px; } .passend a { display: grid; text-align: center; text-decoration: none; } .passend img { margin-bottom: 8px; } .passend b { font-weight: 500; } .passend a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+  @media (max-width: 1240px) { .werkbank { grid-template-columns: minmax(0, 1fr) 350px; } .tafel { padding-inline: 22px; } }
+</style>
+<script>
+  import type { PatinaFlaeche } from '../../lib/flaeche'
+  import '../../lib/flaeche'
+  import { motor } from '../../material/motor'
+  import { NACH_ID, type Form } from '../../material/daten'
+  import { alsSuche, alsText, ausText, farbname, saeubern, wert, GRENZEN, type Regler, type Rezept } from '../../material/rezept'
+  import { sammeln, sammlung, sammlungSetzen, verwerfen } from '../../lib/ablage'
+  import { ziehen } from '../../lib/ziehen'
+  import { beiFremderAenderung } from '../../lib/speicher'
+  import { melde } from '../../lib/meldung'
+  const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!
+  const B = import.meta.env.BASE_URL, id = $('#werkbank').dataset.id!, m = NACH_ID.get(id)!
+  const schau = $('#schau'), f = schau.querySelector<PatinaFlaeche>('patina-flaeche')!, FORMEN = ['vase', 'koerper', 'welle']
+  const KEYS = Object.keys(GRENZEN) as Regler[]
+  let r: Rezept = { id }, form: Form = 'vase'
+
+  const lesen = () => {
+    const p = new URLSearchParams(location.search), n: Rezept = { id, farbe: p.get('farbe') ?? undefined }
+    for (const k of KEYS) if (p.get(k)) n[k] = Number(p.get(k))
+    r = saeubern(n)
+    form = FORMEN.includes(p.get('form') ?? '') ? (p.get('form') as Form) : 'vase'
+  }
+  const adresse = () => { const p = new URLSearchParams(alsSuche(r)); if (form !== 'vase') p.set('form', form); return `${location.pathname}${p.size ? `?${p}` : ''}` }
+  let uhr = 0
+  function zeigen(schreiben = true) {
+    $('#hinweis').textContent = form === 'welle' ? 'Ziehen verschiebt die Fläche, der Zeiger bewegt das Licht' : 'Ziehen dreht, der Zeiger bewegt das Licht'
+    schau.classList.toggle('andere', form !== 'vase' && motor().da)
+    f.rezept = r; f.setAttribute('form', form)
+    const farbe = (r.farbe ?? m.farben[0].c[0]).toLowerCase(); let vorgabe = false
+    for (const b of document.querySelectorAll<HTMLElement>('[data-farbe]')) { const an = b.dataset.farbe === farbe; b.ariaPressed = String(an); vorgabe ||= an }
+    const e = $<HTMLInputElement>('#eigene'); e.value = farbe; e.parentElement!.classList.toggle('an', !vorgabe); e.parentElement!.style.setProperty('--a', farbe)
+    $('#farbname').textContent = farbname(r)
+    for (const k of KEYS) { const i = $<HTMLInputElement>(`[data-regler=${k}]`), w = wert(r, k); i.value = String(w); i.style.setProperty('--f', `${((w - GRENZEN[k][0]) / (GRENZEN[k][1] - GRENZEN[k][0])) * 100}%`); i.ariaValueText = `${w} %`; $(`#w-${k}`).textContent = `${w} %` }
+    for (const b of document.querySelectorAll<HTMLElement>('[data-form]')) b.ariaPressed = String(b.dataset.form === form)
+    $<HTMLAnchorElement>('#vergleichen').href = `${B}vergleich/?a=${encodeURIComponent(alsText(r))}`
+    zeigeVarianten()
+    if (schreiben) { clearTimeout(uhr); uhr = window.setTimeout(() => history.replaceState(null, '', adresse()), 120) }
+  }
+  function zeigeVarianten() {
+    const jetzt = alsText(r)
+    $('#varianten').replaceChildren(...sammlung().filter((v) => v.rezept.split('~')[0] === id).map((v) => {
+      const li = document.createElement('li'), a = Object.assign(document.createElement('button'), { type: 'button', textContent: v.name, title: v.name }), x = Object.assign(document.createElement('button'), { type: 'button', ariaLabel: `${v.name} löschen` })
+      li.classList.toggle('an', v.rezept === jetzt); a.dataset.variante = v.rezept
+      a.onclick = () => { r = { ...rezeptAus(v.rezept) }; zeigen() }
+      x.append(($('#muell') as unknown as HTMLTemplateElement).content.cloneNode(true))
+      x.onclick = () => { const vorher = sammlung(); verwerfen(v.id); zeigeVarianten(); melde(`„${v.name}“ gelöscht`, { name: 'Rückgängig', tun: () => { sammlungSetzen(vorher); zeigeVarianten() } }) }
+      li.append(a, x); return li
+    }))
+  }
+  const rezeptAus = (t: string) => ausText(t) ?? { id }
+
+  for (const b of document.querySelectorAll<HTMLElement>('[data-farbe]')) b.onclick = () => { r = saeubern({ ...r, farbe: b.dataset.farbe }); zeigen() }
+  $<HTMLInputElement>('#eigene').oninput = (e) => { r = saeubern({ ...r, farbe: (e.target as HTMLInputElement).value }); zeigen() }
+  for (const i of document.querySelectorAll<HTMLInputElement>('[data-regler]')) i.oninput = () => { r = saeubern({ ...r, [i.dataset.regler!]: Number(i.value) }); zeigen() }
+  for (const b of document.querySelectorAll<HTMLElement>('[data-form]')) b.onclick = () => { form = b.dataset.form as Form; dreher.halt(); f.drehen(0, 0); zeigen() }
+  $('#zuruecksetzen').onclick = () => { const alt = r; r = { id }; dreher.halt(); f.drehen(0, 0); zeigen(); if (alsText(alt) !== id) melde('Einstellungen zurückgesetzt', { name: 'Rückgängig', tun: () => { r = alt; zeigen() } }) }
+
+  // Zufall: neue Farbe und neue Regler, aber nur in Bereichen, in denen das Material gut aussieht
+  $('#zufall').onclick = () => {
+    const z = (a: number, b: number) => Math.round(a + Math.random() * (b - a)), h = z(0, 359), s = z(25, 75) / 100, l = z(28, 68) / 100
+    const k = (n: number) => { const t = (n + h / 30) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(t - 3, 9 - t, 1)))).toString(16).padStart(2, '0') }
+    r = saeubern({ id, farbe: `#${k(0)}${k(8)}${k(4)}`, glanz: Math.min(100, Math.max(0, m.werte.glanz + z(-18, 18))), struktur: z(25, 75), massstab: z(65, 165), effekt: z(10, 90) }); zeigen()
+  }
+
+  // Steht die Vase, die beiden anderen Formen nebenher vorbereiten, damit das Umschalten sofort geht
+  f.addEventListener('live', () => setTimeout(async () => { if (!motor().weich) for (const x of FORMEN as Form[]) if (x !== form) await motor().vorwaermen({ id }, x) }, 400), { once: true })
+
+  // Drehen und Licht
+  let benutzt = false
+  const weg = () => { if (!benutzt) { benutzt = true; setTimeout(() => $('#hinweis').classList.add('weg'), 1200) } }
+  const dreher = ziehen(schau, { form: () => form, dreh: () => f.dreh, setze: (d) => f.drehen(...d), licht: (x, y) => f.lichtAuf(x, y), benutzt: weg })
+  schau.addEventListener('keydown', (e) => {
+    const v = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] } as Record<string, [number, number]>)[e.key]; if (!v) return
+    e.preventDefault(); weg()
+    if (!e.shiftKey && (v[0] || form === 'welle')) dreher.bewege(v[0] * 0.2, -v[1] * 0.2); else f.lichtAuf(f.ziel[0] + v[0] * 0.12, f.ziel[1] + v[1] * 0.12)
+  })
+
+  // Aktionen
+  $('#speichern').onsubmit = (e) => { e.preventDefault(); const i = $<HTMLInputElement>('#vname'), name = i.value.trim() || `${m.name}, ${farbname(r).replace('Eigene Farbe ', '')}`.slice(0, 40); sammeln(name, r); i.value = ''; zeigeVarianten(); melde(`„${name}“ gespeichert`, { name: 'Sammlung öffnen', href: `${B}sammlung/` }) }
+  $('#link').onclick = async () => {
+    const url = location.origin + adresse(); history.replaceState(null, '', adresse())
+    try { await navigator.clipboard.writeText(url); melde('Link mit allen Einstellungen kopiert') } catch { melde('Kopieren gesperrt. Der Link steht in der Adresszeile.') }
+  }
+  $('#png').onclick = () => {
+    const c = document.createElement('canvas'), mo = motor(), W = mo.weich ? 1200 : 2400, H = (W * 3) / 4; c.width = W; c.height = H
+    const laden = () => c.toBlob((b) => { if (!b) return melde('Das Bild konnte nicht erstellt werden'); const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(b), download: `patina-${alsText(r).replaceAll('~', '-')}.png` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); melde('Bild gespeichert') }, 'image/png')
+    if (mo.zeichne({ rezept: r, form, licht: f.licht, dreh: f.dreh, w: W, h: H })) { c.getContext('2d')!.drawImage(mo.canvas, 0, 0, W, H, 0, 0, W, H); f.anstossen(); laden() }
+    else { const i = f.querySelector('img')!; const s = Math.max(W / i.naturalWidth, H / i.naturalHeight); c.getContext('2d')!.drawImage(i, (W - i.naturalWidth * s) / 2, (H - i.naturalHeight * s) / 2, i.naturalWidth * s, i.naturalHeight * s); laden() }
+  }
+  // Ohne WebGL gibt es nur ein Standbild: Form, Licht und Drehung ausblenden statt wirkungslos anbieten
+  const pruefe = () => { const da = motor().da; if (!da) schau.classList.remove('andere'); $('#ersatz').hidden = da; for (const s of ['.leisten', '#hinweis']) $(s).hidden = !da; schau.tabIndex = da ? 0 : -1; schau.style.cursor = da ? '' : 'default' }
+  motor().beiWechsel(pruefe); pruefe()
+  addEventListener('popstate', () => { lesen(); zeigen(false) })
+  beiFremderAenderung(zeigeVarianten)
+  lesen(); zeigen(false)
+  // Zurück in die Bibliothek behält Filter und Suche
+  try { const von = new URL(document.referrer); if (von.origin === location.origin && von.pathname === B) $<HTMLAnchorElement>('#zurueck').href = `${B}${von.search}#bibliothek` } catch { /* direkt geöffnet */ }
+</script>
