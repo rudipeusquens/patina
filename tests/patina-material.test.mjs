@@ -37,7 +37,7 @@ test('Drehen: Ziehen dreht mit, der Schwung läuft aus, Pfeiltasten drehen, die 
 })
 
 test('Eine ganze Umdrehung führt zum selben Bild, und hinten ist keine Kante', async () => {
-  const p = await t.open('', { width: 900, height: 700, reduced: true })
+  const p = await t.open('', { width: 1024, height: 700, reduced: true })
   for (const id of ['seladon', 'fischgrat', 'anlasstitan']) {
     await p.goto(`${t.url}material/${id}/`); await live(p, F); await pause(400)
     // Pixel der Vasenmitte bei einem Drehwinkel

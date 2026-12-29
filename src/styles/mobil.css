@@ -1,0 +1,82 @@
+/* Handy und Tablet im Hochformat: Patina als App. Leiste unten, Karten, die von unten kommen, große Ziele für den Daumen. */
+@media (max-width: 999px) {
+  :root:root { --rand: 18px; --oben: env(safe-area-inset-top, 0px); --unten: env(safe-area-inset-bottom, 0px); --kopf: calc(60px + var(--oben)); --leiste: calc(74px + var(--unten)); scroll-padding-bottom: calc(var(--leiste) + 12px); -webkit-tap-highlight-color: transparent; }
+  /* Tippt man auf einen Reiter, bleibt die Leiste stehen und nur der Inhalt blendet über */
+  @view-transition { navigation: auto; }
+  ::view-transition-group(*) { animation-duration: .18s; }
+
+  /* :not(#x) hebt den Vorrang, damit diese Regeln die Stile der einzelnen Seiten sicher überschreiben */
+  body:not(#x) {
+    min-width: 0; padding-bottom: var(--leiste); -webkit-text-size-adjust: 100%;
+    main[data-luft] { padding-bottom: 32px; }
+    .knopf, .umschalter button, .familien button, .wliste button { -webkit-user-select: none; user-select: none; touch-action: manipulation; } .knopf:active { transform: scale(.97); }
+    .feld { font-size: 16px; } /* darunter vergrößert iOS beim Tippen die ganze Seite */
+
+    .kopf { height: var(--kopf); padding: var(--oben) var(--rand) 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .kopf::before { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--milchglas); -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5); }
+    &:has(.ortsname) .marke { display: none; } .ortsname { display: block; font-size: 30px; }
+    h1, h2, .ortsname { font-weight: 450; letter-spacing: -.03em; font-variation-settings: 'SHRP' 0; } .ortsname { line-height: 1; }
+    .schriftzug { height: 29px; }
+    .kopf nav { position: fixed; z-index: 30; inset: auto 0 0; gap: 0; height: var(--leiste); padding: 0 10px var(--unten); background: var(--weiss); box-shadow: 0 -1px 0 rgb(21 27 51 / .07), 0 -10px 28px -14px rgb(21 27 51 / .28); view-transition-name: leiste; }
+    .kopf nav a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0; border-radius: 0; font-size: 12.5px; line-height: 1.2; font-weight: 500; color: var(--grau); background: none; }
+    .kopf nav i { position: relative; display: grid; place-items: center; width: 62px; height: 34px; border-radius: 99px; transition: background .15s; } .kopf nav svg { stroke-width: 1.8; }
+    .kopf nav a[aria-current] { color: var(--kobalt); } .kopf nav a[aria-current] i { background: var(--hauch-an); } .kopf nav a:active i { background: var(--hauch-an); }
+    .kopf nav a { position: relative; } .kopf nav b { position: absolute; top: 9px; left: calc(50% + 6px); min-width: 18px; height: 18px; margin: 0; padding: 0 5px; border-radius: 99px; background: var(--kobalt); color: #fff; font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; } .kopf nav b:empty { display: none; }
+    .meldung { bottom: calc(var(--leiste) + 14px); width: max-content; max-width: calc(100vw - 28px); padding: 8px 20px; } &:has(.werkbank) .meldung { top: calc(var(--oben) + 72px); bottom: auto; }
+
+    /* Bibliothek: Marke, darunter Suche mit Filterknopf und die Familien. Suche und Familien bleiben beim Scrollen stehen */
+    &:has(.filter) .kopf { position: static; } &:has(.filter) .kopf::before { display: none; }
+    .ansage { position: absolute; width: 1px; height: 1px; padding: 0; overflow: clip; clip-path: inset(50%); }
+    #bibliothek { padding-top: 0; scroll-margin-top: 200px; }
+    .filter { top: 0; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: calc(var(--oben) + 8px) var(--rand) 0; margin: calc(-1 * var(--oben)) calc(-1 * var(--rand)) 14px; } .filter :is(.toene, .glanz, #leeren) { display: none; }
+    .filter.klebt::before { inset: 0; background: rgb(229 235 238 / .86); box-shadow: 0 1px 0 rgb(21 27 51 / .08); }
+    .filter .suche { grid-area: 1 / 1; } .suche .feld { height: 50px; padding-left: 48px; font-weight: 450; } .suche svg { left: 18px; top: 16px; } .suche .feld::placeholder { color: var(--grau); }
+    #filtern { display: inline-flex; position: relative; grid-area: 1 / 2; width: 50px; height: 50px; background: var(--kobalt); color: #fff; } #filterzahl { position: absolute; top: -3px; right: -3px; min-width: 21px; height: 21px; border: 2px solid var(--kaolin); border-radius: 99px; background: var(--tinte); font-size: 11px; font-weight: 600; line-height: 17px; } #filterzahl:empty { display: none; }
+    .familien { grid-area: 2 / 1 / 3 / -1; gap: 8px; margin: 0 calc(-1 * var(--rand)); padding: 4px var(--rand) 12px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; scroll-padding: var(--rand); } .familien::-webkit-scrollbar { display: none; }
+    .familien button { flex: none; min-height: 42px; padding: 0 17px; background: var(--weiss); font-weight: 500; } .familien [aria-pressed='true'] { background: var(--kobalt); }
+
+    /* Karten von unten: Filter und Materialwahl */
+    .karte { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: 28px 28px 0 0; overscroll-behavior: contain; } .karte[open] { display: flex; flex-direction: column; animation: hoch .3s cubic-bezier(.2, .8, .2, 1); }
+    .wkopf { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 28px 14px 10px var(--rand); touch-action: none; cursor: grab; } .wkopf h2 { font-size: 24px; }
+    .griff { display: block; position: absolute; top: 0; left: 0; right: 0; height: 26px; } .griff::before { content: ''; position: absolute; top: 9px; left: 50%; width: 44px; height: 5px; margin-left: -22px; border-radius: 99px; background: #b3bfcb; transition: background .15s; } .griff:active::before { background: var(--kobalt); }
+    .finhalt { padding: 12px var(--rand) 28px; overflow-y: auto; } .finhalt h3 { font-size: 17px; font-weight: 500; margin: 0 0 16px; } .finhalt div + h3 { margin-top: 36px; }
+    .ftoene { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 6px; } .ftoene button { display: grid; justify-items: center; gap: 7px; font-size: 13px; } .ftoene i { width: 50px; height: 50px; border-radius: 50%; background: var(--t); box-shadow: inset 0 0 0 1px rgb(21 27 51 / .16); } .ftoene [aria-pressed='true'] { color: var(--kobalt); font-weight: 500; } .ftoene [aria-pressed='true'] i { outline: 3px solid var(--kobalt); outline-offset: 3px; }
+    .fglanz { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .fglanz button { min-height: 48px; border-radius: 99px; background: var(--hauch); font-weight: 500; } .fglanz [aria-pressed='true'] { background: var(--kobalt); color: #fff; }
+    .ffuss { display: grid; grid-template-columns: auto 1fr; gap: 8px; padding: 12px var(--rand) calc(14px + var(--unten)); } .ffuss .knopf { min-height: 52px; font-weight: 500; }
+
+    .kugeln { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 26px 12px; } .kugeln .name { margin-top: 6px; line-height: 1.3; font-size: 15.5px; } .kugeln .unten { font-size: 13px; }
+
+    /* Material: Das Bild füllt den Schirm, die Einstellungen schauen als Karte mit Griff unten heraus */
+    &:has(.werkbank) .kopf { position: static; height: 0; padding: 0; } &:has(.werkbank) .kopf::before, &:has(.werkbank) .marke { display: none; }
+    .werkbank { display: block; height: auto; min-height: 0; max-height: none; }
+    .schau { position: sticky; top: 0; height: calc(100svh - var(--leiste) - 162px); min-height: 250px; overflow: clip; background: #cdd4d8; /* wie der Boden im Bild, sichtbar nur neben den runden Ecken der Karte */ } .koerper { bottom: 28px; } .koerper:not(.frei) { touch-action: pan-y; }
+    .zurueck { left: 14px; top: calc(var(--oben) + 12px); width: 48px; min-height: 48px; padding: 0; gap: 0; font-size: 0; } .zurueck svg { width: 22px; height: 22px; }
+    .hinweis { right: 18px; top: calc(var(--oben) + 15px); font-size: 13px; }
+    .schau .leisten { bottom: 40px; } .umschalter button { min-height: 38px; padding: 0 14px; }
+    .tafel { position: relative; z-index: 2; margin-top: -28px; padding: 32px var(--rand) 36px; gap: 28px; overflow: visible; border-radius: 28px 28px 0 0; box-shadow: 0 -12px 34px -16px rgb(21 27 51 / .45); }
+    .tafel .griff { height: 32px; width: 100%; } .tafel .knopf { min-height: 48px; font-weight: 500; }
+    .tafel header { display: contents; } .tafel h1 { margin: 0; font-size: 28px; } .tafel header p { order: 5; } .aktionen { order: 6; margin: 0; } .farben, .regler { order: 1; } .ersatz { order: 1; } .reihe { order: 3; } .ablegen { order: 4; }
+    /* Speichern steht neben Zufall und fragt den Namen in einem Fenster ab. Es sitzt oben, damit die Tastatur es nicht verdeckt */
+    .reihe { grid-template-columns: 1fr 1fr 48px; } #merken { display: inline-flex; } #zuruecksetzen { padding: 0; gap: 0; font-size: 0; } #speichern, .ablegen:not(:has(li)) { display: none; }
+    .benennen { width: calc(100vw - 2 * var(--rand)); max-width: 420px; margin: calc(var(--oben) + 14svh) auto auto; } .benennen[open] { animation: auf .2s cubic-bezier(.2, .8, .2, 1); }
+    .benennen form { display: grid; gap: 18px; padding: 24px 20px 20px; } .benennen h2 { font-size: 24px; } .benennen .feld { min-height: 54px; } .benennen form div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .benennen .knopf { min-height: 50px; font-weight: 500; }
+    .regler { grid-template-columns: auto 1fr auto; gap: 8px 14px; } .regler input { order: 1; grid-column: auto; height: 36px; } input[type='range'] { touch-action: pan-y; }
+    &:has(.werkbank) main { background: var(--weiss); } .mehr { display: block; position: relative; z-index: 2; background: var(--weiss); padding: 36px var(--rand) 0; } .mehr h2, .passend h2 { font-size: 27px; } .mehr dl { grid-template-columns: 1fr; margin-top: 18px; } .mehr dl div { grid-template-columns: 132px 1fr; }
+    .passend { padding-top: 64px; } .passend ul { grid-template-columns: 1fr 1fr; gap: 24px 12px; margin-top: 18px; } .passend li:nth-child(n + 5) { display: none; } .passend b { font-size: 15.5px; } .passend .leise { font-size: 13px; }
+
+    /* Vergleich */
+    .gegen { height: calc(100svh - var(--kopf) - var(--leiste)); min-height: 400px; } .wahl { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 5px; padding: 0 12px 14px; } #tausch { width: 44px; min-height: 44px; background: var(--kobalt); color: #fff; } .flaeche:not(.frei) { touch-action: pan-y; }
+    .seite { width: 100%; gap: 6px; min-height: 54px; padding: 6px 8px 6px 6px; margin: 0; background: var(--weiss); } .seite[data-seite='b'] { padding: 6px 6px 6px 8px; } .seite svg { display: none; } .seite b { font-size: 13px; font-weight: 500; font-variation-settings: 'SHRP' 0; letter-spacing: 0; line-height: 1.25; text-align: left; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; hyphens: none; } .seite[data-seite='b'] { flex-direction: row-reverse; } .seite[data-seite='b'] b { text-align: right; } .mini patina-flaeche { width: 36px; height: 36px; }
+    .werte { padding-top: 52px; } .werte h2 { font-size: 27px; } .werte :is(table, thead, tbody) { display: block; } .werte tr { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 16px; padding: 11px 0; border-top: 1px solid var(--scherben); } .werte thead tr { border: 0; } .werte :is(th, td) { border: 0; padding: 0; } .werte tbody th { grid-column: 1 / -1; width: auto; font-size: 13.5px; } .werte thead th:first-child { display: none; }
+    #waehler { width: 100%; height: 88svh; max-height: none; } #waehler .suche { margin: 0 var(--rand) 10px; } .wliste { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 6px; padding: 4px 12px calc(20px + var(--unten)); } .wliste button { font-size: 13px; } .wliste patina-flaeche { width: 84px; height: 84px; }
+
+    /* Sammlung: Ohne Maus gibt es kein Darüberfahren, die Knöpfe liegen deshalb immer oben rechts auf der Kugel */
+    .sammlung { padding-top: 0; } .sammlung h1 { position: absolute; width: 1px; height: 1px; overflow: clip; clip-path: inset(50%); } .sammlung .kugeln { margin-top: 24px; } .kachel .tun { top: -2px; right: -2px; gap: 6px; opacity: 1; } .tun .knopf { position: relative; width: 38px; min-height: 38px; box-shadow: 0 2px 8px -2px rgb(21 27 51 / .35); } .tun .knopf::after { content: ''; position: absolute; inset: -5px -3px; } /* Tippfläche größer als der Knopf */
+  }
+}
+/* Hinter einer offenen Karte steht die Seite still */
+@media (max-width: 999px) { html:has(dialog[open]) { overflow: hidden; } }
+@keyframes auf { from { opacity: 0; transform: scale(.96); } }
+@keyframes hoch { from { transform: translateY(100%); } }
+/* Installiert soll sich nichts wie eine Webseite nachziehen lassen */
+@media (display-mode: standalone) { html { overscroll-behavior-y: none; } }

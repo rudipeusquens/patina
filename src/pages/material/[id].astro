@@ -26,7 +26,8 @@ const daten = [['Träger', m.daten.traeger], ['Schicht', m.daten.dicke], ['Glanz
         <div class="umschalter" role="group" aria-label="Form">{formen.map(([k, n, I]) => <button type="button" data-form={k} aria-pressed={String(k === 'vase')}><I size={16} />{n}</button>)}</div>
       </div>
     </div>
-    <aside class="tafel" aria-label="Einstellungen">
+    <aside class="tafel" id="tafel" aria-label="Einstellungen">
+      <button type="button" class="griff" id="griff" aria-expanded="false" aria-controls="tafel" aria-label="Einstellungen hochziehen"></button>
       <header><h1>{m.name}</h1><p class="leise">{m.text}</p></header>
       <p class="ersatz leise" id="ersatz" hidden>Dieser Browser stellt kein WebGL bereit. Du siehst das Standbild, die Regler gelten trotzdem für Link und Sammlung.</p>
       <fieldset class="farben">
@@ -41,11 +42,12 @@ const daten = [['Träger', m.daten.traeger], ['Schicht', m.daten.dicke], ['Glanz
       </div>
       <div class="reihe">
         <button type="button" class="knopf" id="zufall"><Dices size={18} />Zufall</button>
+        <button type="button" class="knopf voll" id="merken" aria-haspopup="dialog"><Bookmark size={18} />Speichern</button>
         <button type="button" class="knopf" id="zuruecksetzen"><RotateCcw size={17} />Zurücksetzen</button>
       </div>
       <div class="ablegen">
-        <h2>In die Sammlung</h2>
-        <form id="speichern"><input class="feld" id="vname" maxlength="40" aria-label="Name" placeholder="Name" autocomplete="off" /><button class="knopf voll"><Bookmark size={17} />Speichern</button></form>
+        <h2 class="nur-vorlesen">In die Sammlung</h2>
+        <form id="speichern"><input class="feld" id="vname" maxlength="40" aria-label="Name" placeholder="Name vergeben" autocomplete="off" /><button class="knopf voll"><Bookmark size={17} />Speichern</button></form>
         <ul class="varianten" id="varianten" aria-label={`${m.name} in deiner Sammlung`}></ul>
       </div>
       <div class="aktionen">
@@ -62,6 +64,13 @@ const daten = [['Träger', m.daten.traeger], ['Schicht', m.daten.dicke], ['Glanz
   <section class="passend"><h2>Passt dazu</h2>
     <ul>{passend.map((p) => <li><a href={`${B}material/${p.id}/`}><Bild id={p.id} /><b>{p.name}</b><span class="leise">{FAMILIEN[p.familie].einzahl}</span></a></li>)}</ul>
   </section>
+  <dialog class="benennen" id="benennen" aria-labelledby="btitel">
+    <form id="bform">
+      <h2 id="btitel">In die Sammlung</h2>
+      <input class="feld" id="bname" maxlength="40" aria-label="Name" autocomplete="off" enterkeyhint="done" autofocus />
+      <div><button type="button" class="knopf" id="bzu">Abbrechen</button><button class="knopf voll">Speichern</button></div>
+    </form>
+  </dialog>
   <template id="muell"><Trash2 size={16} /></template>
 </Seite>
 <style is:global>
@@ -71,32 +80,34 @@ const daten = [['Träger', m.daten.traeger], ['Schicht', m.daten.dicke], ['Glanz
   .koerper patina-flaeche { height: 100%; }
   /* Das Standbild zeigt nur die Vase: bis zum ersten Live-Bild lieber leerer Grund als der falsche Körper */
   .koerper.andere { background: #d5dce1; } .koerper.andere patina-flaeche:not([data-zustand='live']) > img { visibility: hidden; }
-  .zurueck { position: absolute; left: 20px; top: 16px; border-color: transparent; }
-  .hinweis { position: absolute; right: 24px; top: 16px; min-height: 40px; display: flex; align-items: center; padding: 0 14px; border-radius: 6px; background: rgb(249 251 252 / .82); font-size: 14px; pointer-events: none; transition: opacity .4s; } .hinweis.weg { opacity: 0; }
+  .zurueck { position: absolute; left: 20px; top: 16px; padding-left: 12px; }
+  .hinweis { position: absolute; right: 24px; top: 16px; min-height: 42px; display: flex; align-items: center; font-size: 14px; pointer-events: none; transition: opacity .4s; } .hinweis.weg { opacity: 0; }
   .leisten { position: absolute; left: 24px; right: 24px; bottom: 24px; display: flex; justify-content: center; pointer-events: none; }
-  .leisten .umschalter { background: rgb(229 235 238 / .88); pointer-events: auto; }
-  .tafel { background: var(--weiss); padding: 26px 28px 24px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; }
+  .leisten .umschalter { pointer-events: auto; }
+  .tafel { background: var(--weiss); padding: 26px 28px 24px; display: flex; flex-direction: column; gap: 24px; overflow-y: auto; }
   .tafel h1 { font-size: 33px; margin-bottom: 10px; hyphens: auto; }
   .tafel fieldset { border: 0; padding: 0; } .tafel legend, .regler span { font-weight: 500; } .tafel output { font-weight: 400; color: var(--grau); } .tafel legend { padding: 0; margin-bottom: 10px; } .tafel legend output { margin-left: 8px; }
-  .farben > div { display: flex; gap: 10px; }
-  .farben button, .eigene { width: 44px; height: 44px; border-radius: 5px; background: linear-gradient(135deg, var(--a) 50%, var(--b) 50%); border: 1px solid rgb(21 27 51 / .28); }
-  .farben [aria-pressed='true'], .eigene.an { outline: 2px solid var(--kobalt); outline-offset: 2px; }
-  .eigene { position: relative; display: grid; place-items: center; background: none; border: 1px dashed #83929a; cursor: pointer; } .eigene.an { background: var(--a); border-style: solid; } .eigene.an svg { display: none; } .eigene input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; } .eigene:focus-within { outline: 2px solid var(--kobalt); outline-offset: 3px; }
-  .regler { display: grid; gap: 8px; } .regler label { display: grid; grid-template-columns: 1fr auto; }  .regler input { grid-column: 1 / -1; }
-  .reihe { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .ablegen { display: grid; gap: 10px; } .ablegen h2 { font-size: 15px; font-weight: 500; letter-spacing: 0; font-variation-settings: 'SHRP' 0; } .ablegen form { display: flex; gap: 8px; } .ablegen .feld { min-width: 0; }
+  .farben > div { display: flex; gap: 14px; }
+  .farben button, .eigene { width: 42px; height: 42px; border: 0; border-radius: 50%; background: linear-gradient(154deg, var(--a) 49.5%, var(--b) 50.5%); box-shadow: inset 0 0 0 1px rgb(21 27 51 / .16); transition: transform .15s; } .farben button:hover, .eigene:hover { transform: scale(1.06); }
+  .farben [aria-pressed='true'], .eigene.an { outline: 2px solid var(--kobalt); outline-offset: 3px; }
+  .eigene { position: relative; display: grid; place-items: center; background: var(--hauch); box-shadow: none; color: var(--kobalt); cursor: pointer; } .eigene.an { background: var(--a); } .eigene.an svg { display: none; } .eigene input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; } .eigene:focus-within { outline: 2px solid var(--kobalt); outline-offset: 3px; }
+  .regler { display: grid; grid-template-columns: auto 1fr auto; gap: 14px 16px; } .regler label { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; } .regler input { order: 1; } .regler output { order: 2; min-width: 3.1em; text-align: right; }
+  .reihe { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .ablegen { display: grid; gap: 10px; } .ablegen form { position: relative; } .ablegen .feld { min-height: 50px; padding-right: 138px; } .ablegen form .knopf { position: absolute; right: 4px; top: 4px; padding: 0 16px; }
   .varianten { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; } .varianten:empty { display: none; }
-  .varianten li { display: flex; align-items: center; border: 1px solid var(--scherben); border-radius: 6px; } .varianten li.an { border-color: var(--kobalt); background: #e6ecfa; }
-  .varianten button { min-height: 34px; padding: 0 10px; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .varianten button + button { padding: 0 9px 0 4px; display: grid; place-items: center; color: var(--grau); } .varianten button + button:hover { color: var(--kobalt); }
-  .aktionen { margin-top: auto; display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 8px; } .aktionen .knopf { padding: 0 8px; }
-  .ersatz { font-size: 14px; }
+  .varianten li { display: flex; align-items: center; border-radius: 99px; background: var(--hauch); } .varianten li.an { background: var(--hauch-an); color: var(--kobalt); }
+  .varianten button { min-height: 36px; padding: 0 6px 0 16px; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .varianten button + button { padding: 0 13px 0 5px; display: grid; place-items: center; color: var(--grau); } .varianten button + button:hover { color: var(--kobalt); }
+  .aktionen { margin-top: auto; display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 8px; } .aktionen .knopf { padding: 0 8px; }
+  #merken { display: none; } .ersatz { font-size: 14px; }
   .mehr { display: grid; grid-template-columns: 1fr 2fr; gap: 48px; padding: 72px var(--rand) 0; } .mehr h2 { margin-bottom: 12px; }
   .mehr dl { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; } .mehr dl div { display: grid; grid-template-columns: 150px 1fr; padding: 11px 0; border-top: 1px solid var(--scherben); } .mehr dt { color: var(--grau); }
   .passend { padding: 72px var(--rand) 0; } .passend ul { list-style: none; padding: 0; margin-top: 24px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 24px; } .passend a { display: grid; text-align: center; text-decoration: none; } .passend img { margin-bottom: 8px; } .passend b { font-weight: 500; } .passend a:hover b { text-decoration: underline; text-underline-offset: 3px; }
-  @media (max-width: 1240px) { .werkbank { grid-template-columns: minmax(0, 1fr) 350px; } .tafel { padding-inline: 22px; } }
+  @media (max-width: 1240px) { .werkbank { grid-template-columns: minmax(0, 1fr) 350px; } .tafel { padding-inline: 22px; }
+    /* Schmale Tafel: Name und Wert über der Bahn, sonst bliebe ihr neben langen Namen zu wenig Platz */
+    .regler { grid-template-columns: 1fr auto; gap: 8px; } .regler input { order: 3; grid-column: 1 / -1; } }
 </style>
 <script>
   import type { PatinaFlaeche } from '../../lib/flaeche'
-  import '../../lib/flaeche'
+  import { ruhigeBewegung } from '../../lib/flaeche'
   import { motor } from '../../material/motor'
   import { NACH_ID, type Form } from '../../material/daten'
   import { alsSuche, alsText, ausText, farbname, saeubern, wert, GRENZEN, type Regler, type Rezept } from '../../material/rezept'
@@ -107,6 +118,7 @@ const daten = [['Träger', m.daten.traeger], ['Schicht', m.daten.dicke], ['Glanz
   const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!
   const B = import.meta.env.BASE_URL, id = $('#werkbank').dataset.id!, m = NACH_ID.get(id)!
   const schau = $('#schau'), f = schau.querySelector<PatinaFlaeche>('patina-flaeche')!, FORMEN = ['vase', 'koerper', 'welle']
+  const finger = matchMedia('(hover: none)').matches
   const KEYS = Object.keys(GRENZEN) as Regler[]
   let r: Rezept = { id }, form: Form = 'vase'
 
@@ -119,14 +131,14 @@ const daten = [['Träger', m.daten.traeger], ['Schicht', m.daten.dicke], ['Glanz
   const adresse = () => { const p = new URLSearchParams(alsSuche(r)); if (form !== 'vase') p.set('form', form); return `${location.pathname}${p.size ? `?${p}` : ''}` }
   let uhr = 0
   function zeigen(schreiben = true) {
-    $('#hinweis').textContent = form === 'welle' ? 'Ziehen verschiebt die Fläche, der Zeiger bewegt das Licht' : 'Ziehen dreht, der Zeiger bewegt das Licht'
-    schau.classList.toggle('andere', form !== 'vase' && motor().da)
+    $('#hinweis').textContent = finger ? (form === 'welle' ? 'Wischen verschiebt' : 'Wischen dreht') : form === 'welle' ? 'Ziehen verschiebt die Fläche, der Zeiger bewegt das Licht' : 'Ziehen dreht, der Zeiger bewegt das Licht'
+    schau.classList.toggle('frei', form === 'welle'); schau.classList.toggle('andere', form !== 'vase' && motor().da)
     f.rezept = r; f.setAttribute('form', form)
     const farbe = (r.farbe ?? m.farben[0].c[0]).toLowerCase(); let vorgabe = false
     for (const b of document.querySelectorAll<HTMLElement>('[data-farbe]')) { const an = b.dataset.farbe === farbe; b.ariaPressed = String(an); vorgabe ||= an }
     const e = $<HTMLInputElement>('#eigene'); e.value = farbe; e.parentElement!.classList.toggle('an', !vorgabe); e.parentElement!.style.setProperty('--a', farbe)
     $('#farbname').textContent = farbname(r)
-    for (const k of KEYS) { const i = $<HTMLInputElement>(`[data-regler=${k}]`), w = wert(r, k); i.value = String(w); i.style.setProperty('--f', `${((w - GRENZEN[k][0]) / (GRENZEN[k][1] - GRENZEN[k][0])) * 100}%`); i.ariaValueText = `${w} %`; $(`#w-${k}`).textContent = `${w} %` }
+    for (const k of KEYS) { const i = $<HTMLInputElement>(`[data-regler=${k}]`), w = wert(r, k); i.value = String(w); i.style.setProperty('--f', String((w - GRENZEN[k][0]) / (GRENZEN[k][1] - GRENZEN[k][0]))); i.ariaValueText = `${w} %`; $(`#w-${k}`).textContent = `${w} %` }
     for (const b of document.querySelectorAll<HTMLElement>('[data-form]')) b.ariaPressed = String(b.dataset.form === form)
     $<HTMLAnchorElement>('#vergleichen').href = `${B}vergleich/?a=${encodeURIComponent(alsText(r))}`
     zeigeVarianten()
@@ -171,10 +183,38 @@ const daten = [['Träger', m.daten.traeger], ['Schicht', m.daten.dicke], ['Glanz
     if (!e.shiftKey && (v[0] || form === 'welle')) dreher.bewege(v[0] * 0.2, -v[1] * 0.2); else f.lichtAuf(f.ziel[0] + v[0] * 0.12, f.ziel[1] + v[1] * 0.12)
   })
 
+  // Handy: Die Tafel ist eine Karte vor dem Bild, das Bild selbst bleibt stehen. Ziehen ist normales Scrollen, sie rastet unten oder auf halber Höhe ein.
+  const tafel = $('#tafel'), griff = $('#griff'), klein = matchMedia('(max-width: 999px)')
+  // Halbe Höhe: so weit hoch, dass Zufall und Speichern über der Leiste stehen, das Bild behält aber mindestens 30 % des Schirms
+  const reihe = tafel.querySelector<HTMLElement>('.reihe')!, leiste = document.querySelector<HTMLElement>('.kopf nav')!
+  const halb = () => Math.max(0, Math.round(tafel.offsetTop - innerHeight * Math.max(0.3, Math.min(0.4, (innerHeight - leiste.offsetHeight - 18 - reihe.offsetTop - reihe.offsetHeight) / innerHeight)))), rolle = (top: number) => scrollTo({ top, behavior: ruhigeBewegung.matches ? 'instant' : 'smooth' })
+  let haelt = false, ruht = 0, hoch = true, letzte = scrollY
+  const hub = () => { const h = halb(), y = Math.min(Math.max(0, scrollY), h); griff.ariaExpanded = String(y > h / 2); griff.ariaLabel = y > h / 2 ? 'Einstellungen herunterziehen' : 'Einstellungen hochziehen' }
+  const einrasten = () => { const y = scrollY, h = halb(); if (!haelt && klein.matches && y > 2 && y < h - 2) rolle(hoch ? (y > h * 0.15 ? h : 0) : y < h * 0.85 ? 0 : h) }
+  const gleich = () => { clearTimeout(ruht); ruht = window.setTimeout(einrasten, 140) }
+  addEventListener('scroll', () => { if (scrollY !== letzte) hoch = scrollY > letzte; letzte = scrollY; hub(); gleich() }, { passive: true })
+  addEventListener('touchstart', () => (haelt = true), { passive: true }); for (const n of ['touchend', 'touchcancel']) addEventListener(n, (e) => { haelt = (e as TouchEvent).touches.length > 0; gleich() }, { passive: true })
+  addEventListener('resize', hub); hub()
+  let maus: { y: number; s: number } | null = null, gezogen = false
+  griff.addEventListener('pointerdown', (e) => { gezogen = false; if (e.pointerType === 'mouse' && !e.button) { maus = { y: e.clientY, s: scrollY }; haelt = true; griff.setPointerCapture(e.pointerId) } })
+  griff.addEventListener('pointermove', (e) => { if (maus) { gezogen ||= Math.abs(e.clientY - maus.y) > 4; if (gezogen) scrollTo({ top: maus.s + maus.y - e.clientY, behavior: 'instant' }) } })
+  for (const n of ['pointerup', 'pointercancel']) griff.addEventListener(n, () => { if (maus) { maus = null; haelt = false; gleich() } })
+  griff.onclick = () => { if (!gezogen) rolle(scrollY > halb() / 2 ? 0 : halb()) }
+
   // Aktionen
-  $('#speichern').onsubmit = (e) => { e.preventDefault(); const i = $<HTMLInputElement>('#vname'), name = i.value.trim() || `${m.name}, ${farbname(r).replace('Eigene Farbe ', '')}`.slice(0, 40); sammeln(name, r); i.value = ''; zeigeVarianten(); melde(`„${name}“ gespeichert`, { name: 'Sammlung öffnen', href: `${B}sammlung/` }) }
+  const vorschlag = () => `${m.name}, ${farbname(r).replace('Eigene Farbe ', '')}`.slice(0, 40)
+  const speichern = (i: HTMLInputElement) => { const name = i.value.trim() || vorschlag(); sammeln(name, r); i.value = ''; zeigeVarianten(); melde(`„${name}“ gespeichert`, { name: 'Sammlung öffnen', href: `${B}sammlung/` }) }
+  $('#speichern').onsubmit = (e) => { e.preventDefault(); speichern($('#vname')) }
+  // Handy: Der Name wird in einem Fenster abgefragt. Bleibt das Feld leer, gilt der Vorschlag, der darin steht.
+  const benennen = $<HTMLDialogElement>('#benennen'), bname = $<HTMLInputElement>('#bname')
+  $('#merken').onclick = () => { bname.value = ''; bname.placeholder = vorschlag(); benennen.showModal() }
+  $('#bzu').onclick = () => benennen.close()
+  benennen.onclick = (e) => { if (e.target === benennen) benennen.close() }
+  $('#bform').onsubmit = (e) => { e.preventDefault(); benennen.close(); speichern(bname) }
+  klein.addEventListener('change', () => benennen.close())
   $('#link').onclick = async () => {
     const url = location.origin + adresse(); history.replaceState(null, '', adresse())
+    if (finger && navigator.share) return void navigator.share({ title: `${m.name}, Patina`, url }).catch(() => { /* abgebrochen */ })
     try { await navigator.clipboard.writeText(url); melde('Link mit allen Einstellungen kopiert') } catch { melde('Kopieren gesperrt. Der Link steht in der Adresszeile.') }
   }
   $('#png').onclick = () => {
@@ -189,6 +229,15 @@ const daten = [['Träger', m.daten.traeger], ['Schicht', m.daten.dicke], ['Glanz
   addEventListener('popstate', () => { lesen(); zeigen(false) })
   beiFremderAenderung(zeigeVarianten)
   lesen(); zeigen(false)
-  // Zurück in die Bibliothek behält Filter und Suche
-  try { const von = new URL(document.referrer); if (von.origin === location.origin && von.pathname === B) $<HTMLAnchorElement>('#zurueck').href = `${B}${von.search}#bibliothek` } catch { /* direkt geöffnet */ }
+  // Zurück führt dorthin, wo man herkam. Der Browser stellt dabei Filter und Scrollstelle wieder her, das kann ein normaler Link nicht.
+  // Nur wer die Seite direkt geöffnet hat, landet am Anfang der Bibliothek.
+  const zurueck = $<HTMLAnchorElement>('#zurueck')
+  try {
+    const von = new URL(document.referrer)
+    if (von.origin === location.origin && von.pathname.startsWith(B) && history.length > 1) {
+      const name = von.pathname === B ? 'Bibliothek' : von.pathname.startsWith(`${B}sammlung`) ? 'Sammlung' : von.pathname.startsWith(`${B}vergleich`) ? 'Vergleich' : 'Zurück'
+      zurueck.lastChild!.textContent = name; zurueck.ariaLabel = name === 'Zurück' ? name : `Zurück: ${name}`
+      zurueck.onclick = (e) => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); history.back() } }
+    }
+  } catch { /* direkt geöffnet */ }
 </script>

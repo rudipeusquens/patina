@@ -1,5 +1,7 @@
 ---
 import '../styles/grund.css'
+import '../styles/mobil.css'
+import { LayoutGrid, Columns2, Bookmark } from '@lucide/astro'
 import Schriftzug from '../components/Schriftzug.astro'
 interface Props { titel?: string; text?: string; ort?: 'bibliothek' | 'vergleich' | 'sammlung' }
 const { titel, text = 'Digitale Materialbibliothek: Glasuren, Metalle, Gläser, Lacke, Putze, Steine und Textilien im Tageslicht betrachten und selbst einstellen.', ort } = Astro.props
@@ -8,20 +10,26 @@ const B = import.meta.env.BASE_URL
 <!doctype html>
 <html lang="de">
   <head>
-    <meta charset="utf-8" /><meta name="viewport" content="width=device-width" />
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{titel ? `${titel} – Patina` : 'Patina – Bibliothek für Oberflächen'}</title>
     <meta name="description" content={text} /><meta name="theme-color" content="#e5ebee" />
     <meta name="robots" content="noindex, nofollow, noimageindex">
+    <link rel="manifest" href={`${B}manifest.webmanifest`} /><link rel="apple-touch-icon" href={`${B}symbole/apple.png`} /><meta name="apple-mobile-web-app-title" content="Patina" />
     <link rel="icon" type="image/svg+xml" href={`${B}favicon.svg`} />
+    <script is:inline>
+      // Lässt der Browser die Überblendung beim Seitenwechsel aus (langsames Gerät), meldet er das als Fehler. Die Seite ist trotzdem da.
+      addEventListener('unhandledrejection', (e) => { if (/^Transition was (aborted|skipped)/.test(e.reason?.message)) e.preventDefault() })
+    </script>
   </head>
   <body>
     <a class="sprung" href="#inhalt">Zum Inhalt springen</a>
     <header class="kopf">
       <a class="marke" href={B} aria-label="Patina, zur Bibliothek"><Schriftzug /></a>
+      {(ort === 'vergleich' || ort === 'sammlung') && <span class="ortsname" aria-hidden="true">{titel}</span>}
       <nav aria-label="Hauptnavigation">
-        <a href={`${B}#bibliothek`} aria-current={ort === 'bibliothek' ? 'page' : undefined}>Bibliothek</a>
-        <a href={`${B}vergleich/`} aria-current={ort === 'vergleich' ? 'page' : undefined}>Vergleich</a>
-        <a href={`${B}sammlung/`} aria-current={ort === 'sammlung' ? 'page' : undefined}>Sammlung<b data-zahl></b></a>
+        <a href={`${B}#bibliothek`} aria-current={ort === 'bibliothek' ? 'page' : undefined}><i><LayoutGrid size={24} /></i>Bibliothek</a>
+        <a href={`${B}vergleich/`} aria-current={ort === 'vergleich' ? 'page' : undefined}><i><Columns2 size={24} /></i>Vergleich</a>
+        <a href={`${B}sammlung/`} aria-current={ort === 'sammlung' ? 'page' : undefined}><i><Bookmark size={24} /></i>Sammlung<b data-zahl></b></a>
       </nav>
     </header>
     <main id="inhalt" data-luft tabindex="-1" style="outline:none"><slot /></main>
@@ -33,6 +41,10 @@ const B = import.meta.env.BASE_URL
       const zahl = document.querySelector<HTMLElement>('[data-zahl]')!
       const zeige = () => { const n = sammlung().length; zahl.textContent = n ? String(n) : '' }
       zeige(); addEventListener('patina:geaendert', zeige); beiFremderAenderung(zeige)
+      // Installieren geht über das Menü des Browsers, ein eigener Hinweis soll sich nicht aufdrängen
+      addEventListener('beforeinstallprompt', (e) => e.preventDefault())
+      // Offline-Vorrat (werkzeug/offline.mjs). Eingebettet in eine andere Seite wäre er nur Ballast.
+      if (import.meta.env.PROD && self === top && 'serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => { /* gesperrt, etwa im privaten Fenster */ }))
     </script>
   </body>
 </html>

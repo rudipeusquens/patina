@@ -1,4 +1,5 @@
 // Ziehen dreht Kugel und Vase (nach einer Umdrehung ist wieder vorn) und verschiebt die Welle endlos in jede Richtung, beides mit Schwung.
+// Mit der Maus folgt das Licht dem Zeiger, beim Wischen steht es fest: Ein Finger soll nur eine Sache tun.
 import type { Form } from '../material/daten'
 import { ruhigeBewegung } from './flaeche'
 
@@ -24,7 +25,7 @@ export function ziehen(el: HTMLElement, o: { form(): Form; dreh(): [number, numb
   })
   el.addEventListener('pointermove', (e) => {
     const r = el.getBoundingClientRect()
-    if (!start) { if (!ruhigeBewegung.matches) o.licht(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2); return }
+    if (!start) { if (e.pointerType !== 'touch' && !ruhigeBewegung.matches) o.licht(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2); return }
     const jetzt = performance.now(), t = TEMPO[o.form()]!, neu = [start.d[0] + ((e.clientX - start.x) / r.height) * t, start.d[1] + ((e.clientY - start.y) / r.height) * t], alt = o.dreh()
     const weg = [neu[0] - alt[0], neu[1] - alt[1]]; if (!frei()) weg[0] -= KREIS * Math.round(weg[0] / KREIS)
     tempo = tempo.map((v, i) => v * 0.6 + (weg[i] / Math.max(8, jetzt - zeit)) * 0.4)

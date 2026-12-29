@@ -5,6 +5,11 @@ Digitale Materialbibliothek einer erfundenen Manufaktur. Die Bilder sind keine F
 ## Bedienung in Kürze
 Die Bibliothek zeigt fertige Kugelbilder. Ein Klick öffnet das Material auf der Vase: Ziehen dreht, der Zeiger bewegt das Licht, Farbe und Struktur lassen sich einstellen. Zur Wahl stehen Vase, Kugel und Welle. Eigene Ergebnisse landen in der Sammlung (im Browser gespeichert).
 
+## Auf dem Handy
+Unter 1000 px Breite wird die Seite zur App: Leiste unten, Einstellungen als Karte mit Griff vor der Vase, Filter und Materialwahl als Karten von unten (`src/lib/karte.ts`), Wischen statt Ziehen. Alle Regeln fürs Aussehen stehen in `src/styles/mobil.css`. `tests/patina-handy-wege.test.mjs` spielt die App mit Tippen und Wischen durch.
+
+Patina lässt sich installieren (Android: im Menü des Browsers, iPhone: Teilen, dann „Zum Home-Bildschirm“) und läuft danach auch offline. Dafür sorgen `src/pages/manifest.webmanifest.ts` und der Service Worker, den `werkzeug/offline.mjs` bei jedem Bau nach `dist/sw.js` schreibt. Seiten kommen immer zuerst aus dem Netz, eine neue Fassung ist also sofort zu sehen. Eingebettet in eine andere Seite bleibt er aus. Die App-Symbole zeichnet `npm run symbole`.
+
 ## Aufbau
 - `src/material/daten.ts` – alle Materialien: Namen, Texte, Farben, Reglerwerte, technische Daten
 - `src/material/muster.ts` – die Shader. Je Muster `H()` (Relief) und `M()` (Oberfläche)
@@ -49,4 +54,4 @@ Einbetten:
 
     <iframe src="https://patina.psq.dev/" title="Patina" width="1280" height="800" allow="clipboard-write"></iframe>
 
-Gedacht für Desktop ab 1024 px Breite. Alle Seiten tragen `noindex`, damit Suchmaschinen sie nicht aufnehmen. Eine `robots.txt` mit Sperre gehört nicht dazu: Sie würde verhindern, dass Suchmaschinen das `noindex` überhaupt lesen.
+Alle Seiten tragen `noindex`, damit Suchmaschinen sie nicht aufnehmen. Eine `robots.txt` mit Sperre gehört nicht dazu: Sie würde verhindern, dass Suchmaschinen das `noindex` überhaupt lesen.

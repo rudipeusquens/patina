@@ -16,7 +16,7 @@ const fehler = []
 const ERLAUBT = [
   /^(README|CONTRIBUTING)\.md$/, /^(package|package-lock|tsconfig)\.json$/, /^astro\.config\.mjs$/, /^\.gitignore$/,
   /^\.github\/workflows\/[\w-]+\.yml$/, /^\.githooks\/pre-push$/,
-  /^public\/favicon\.svg$/,
+  /^public\/favicon\.svg$/, /^public\/symbole\/[\w-]+\.png$/,
   /^public\/bilder\/[\w-]+\.webp$/, /^src\/material\/vorschau\.json$/,
   /^src\/.+\.(astro|ts|css)$/, /^tests\/[\w.-]+\.mjs$/, /^(tools|werkzeug)\/[\w-]+\.(mjs|ts)$/,
 ]

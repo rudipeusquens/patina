@@ -35,7 +35,7 @@ test('Vergleich: zwei Materialien auf einer Vase, Trennlinie, Tausch, Materialwa
 
 test('Zweiter Tab, leere Sammlung und gesperrter Speicher', async () => {
   const p = await t.open('sammlung/?ohnewebgl=1', { reduced: true }), q = await p.browserContext().newPage()
-  await q.goto(`${t.url}material/samt/?ohnewebgl=1`); await q.click('#speichern button'); await p.waitForFunction(() => document.querySelectorAll('.kachel').length === 5); await q.close(); await p.bringToFront()
+  await q.setViewport({ width: 1280, height: 800 }); await q.goto(`${t.url}material/samt/?ohnewebgl=1`); await q.click('#speichern button'); await p.waitForFunction(() => document.querySelectorAll('.kachel').length === 5); await q.close(); await p.bringToFront()
   for (let i = 0; i < 5; i++) await p.$eval('.kachel button', (e) => e.click())
   assert.equal(await p.$eval('#leer', (e) => e.hidden), false); assert.equal(await text(p, '[data-zahl]'), ''); await p.reload(); assert.equal((await p.$$('.kachel')).length, 0, 'leer bleibt leer')
   await p.evaluateOnNewDocument(() => Object.defineProperty(window, 'localStorage', { get() { throw new Error('gesperrt') } }))
