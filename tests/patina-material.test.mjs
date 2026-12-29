@@ -28,7 +28,8 @@ test('Drehen: Ziehen dreht mit, der Schwung läuft aus, Pfeiltasten drehen, die 
   const zieh = async (dx, dy = 0) => { await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + dx, y + dy, { steps: 5 }) }
   await zieh(100); const d = (await dreh())[0]; assert.ok(Math.abs(d - (100 / b.height) * 3.95) < 0.05, `${d}`); await p.mouse.up()
   await p.waitForFunction((s, d) => document.querySelector(s).dreh[0] > d + 0.01, {}, F, d)
-  const ruhig = () => p.waitForFunction((s) => { const n = document.querySelector(s).dreh.join(), gleich = window.vor === n; window.vor = n; return gleich }, { polling: 300, timeout: 8000 }, F); await ruhig()
+  // Ruhig heißt: fünf gezeichnete Bilder hintereinander ohne Bewegung. Nur auf die Uhr zu sehen täuscht, wenn ein langsamer Rechner Bilder auslässt
+  const ruhig = () => wert(p, (s) => new Promise((ok, nein) => { let vor = '', n = 0; const ende = performance.now() + 15000, pruefe = () => { const d = document.querySelector(s).dreh.join(); n = d === vor ? n + 1 : 0; vor = d; if (n >= 5) ok(); else if (performance.now() > ende) nein(new Error('kommt nicht zur Ruhe')); else requestAnimationFrame(pruefe) }; pruefe() }), F); await ruhig()
   const e = (await dreh())[0]; await p.focus('#schau'); await p.keyboard.press('ArrowRight'); assert.ok(Math.abs((await dreh())[0] - e - 0.2) < 1e-6)
   await p.keyboard.down('Shift'); const l = await wert(p, (s) => document.querySelector(s).ziel[0], F); await p.keyboard.press('ArrowRight'); await p.keyboard.up('Shift'); assert.ok((await wert(p, (s) => document.querySelector(s).ziel[0], F)) > l + 0.1, 'Umschalttaste bewegt das Licht')
   await klick(p, 'button[data-form="welle"]'); assert.match(await text(p, '#hinweis'), /verschiebt/); for (let i = 0; i < 3; i++) { await zieh(300, 60); await p.mouse.up() }
