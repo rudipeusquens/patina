@@ -14,6 +14,14 @@ vec4 schuppe(vec2 p){ ZELL=floor(PER*F_()+.5); vec2 g=p*F_(); float j0=floor(g.y
 const SPEK = /* glsl */ `
 vec3 spek(float t){ vec3 c=.5+.5*cos(6.2832*(t+vec3(0.,.33,.67))); return c*c*vec3(1.15,1.,1.3); }`
 
+const ECKE = /* glsl */ `
+// Wie vor(), dazu en = Richtung zur nächsten Kante. Daraus werden Kristallflächen
+vec3 gK2; // zweitnächste Kante: xy = Richtung, z = Abstand
+vec4 ecke(vec2 p,float j,out vec2 mr,out vec2 en){ vec2 n=floor(p),f=p-n,mg=vec2(0),a[9]; float md=9.; mr=vec2(0); en=vec2(1,0);
+  for(int i=0;i<9;i++){ vec2 g=vec2(i%3-1,i/3-1); a[i]=g+.5+(h3(rz(n+g)).xy-.5)*j-f; float d=dot(a[i],a[i]); if(d<md){md=d;mr=a[i];mg=g;} }
+  float e=9.; gK2=vec3(1,0,9); for(int i=0;i<9;i++){ vec2 k=a[i]-mr; if(dot(k,k)>1e-4){ k=normalize(k); float d=dot(.5*(mr+a[i]),k); if(d<e){gK2=vec3(en,e);e=d;en=k;} else if(d<gK2.z) gK2=vec3(k,d); } }
+  return vec4(e,sqrt(md),rz(n+mg)); }`
+
 /** naht: wie Anfang und Ende des Materials hinten an Kugel und Vase zusammenkommen (halbe Breite als Anteil des Umfangs, Weichheit, Unruhe der Kante).
  *  takt: Rapport des Musters in Materialeinheiten; er geht dann glatt im Umfang auf. */
 type Muster = { code: string; schatten?: number; naht: [number, number, number]; takt?: string }
@@ -598,15 +606,6 @@ void M(vec2 p,float h,inout S s){ vec4 k; float l,g=gold(p,k,l); vec3 r=h3(k.zw+
   float z=l<.34?l/.34:l<.66?(l-.34)/.32:(l-.66)/.305; vec3 a=uC1*(.62+.3*r.x),b=mix(uC1,uC2,.5+.3*r.y),c=mix(uC2,vec3(.93,.91,.84),.55); vec3 e=l<.34?mix(c,b,z*z):l<.66?mix(a,b,ss(.0,1.1,z+.3*(w-.5))):mix(b*.9,mix(uC2,c,.35),ss(.1,1.,z+.35*(w-.5))); e=mix(e,mix(uC3*.8,vec3(.72,.10,.08),.7),step(l,.34)*step(.62,r.z)); e*=.92+.14*vn(q*55.);
   s.c=mix(e,uC3,g); s.metall=g; s.rauh=mix(.5,.22,g); s.klar=1.-.7*g; s.klarR=uRauh; s.huelle=.15*(1.-g); }` },
 
-  pfau: { naht: GLATT, takt: '1./F_()', schatten: .012, code: SCHUPPE + /* glsl */ `
-float ast(vec4 k,out float an){ vec2 v=k.xy+vec2(0.,-.62); an=atan(v.x,-v.y); return vn(vec2(an*46.+h3(k.zw).x*30.,length(v)*5.))*.6+vn(vec2(an*110.,length(v)*9.+k.z))*.4; }
-float H(vec2 p){ vec4 k=schuppe(p); float an,a=ast(k,an); return (.060*(1.-dot(k.xy,k.xy)*3.)+.030*a)/F_(); }
-float F_(){return mix(2.2,6.,uFx);}
-void M(vec2 p,float h,inout S s){ vec4 k=schuppe(p); vec3 r=h3(k.zw+5.); float an,a=ast(k,an); vec2 v=k.xy-vec2((r.x-.5)*.03,-.17); v*=vec2(1.12,1.); float d=length(v)+.028*(a-.5); vec2 u=v-vec2(0.,.045); float n=length(u*vec2(1.,1.15))-.035*ss(.05,.0,abs(u.x))*step(0.,u.y);
-  // Auge von innen nach außen: Nachtblau, Türkis, Bronze, Goldgrün, dann die Fahne
-  vec3 tk=mix(uC2,uC1,.45)*1.5+vec3(0.,.05,.06); vec3 c=uC1*(.55+.35*r.y); c=mix(c,mix(uC1,uC3,.55)*1.25,ss(.345,.325,d)); c=mix(c,uC1*.45,ss(.300,.290,d)); c=mix(c,uC3,ss(.285,.265,d)); c=mix(c,tk,ss(.190,.175,d)); c=mix(c,uC2*.38,ss(.112,.098,n));
-  vec2 di=vec2(cos(an),sin(an)); float ir=dot(Ht.xy,di)/max(Ht.z,.35); vec3 f=duenn(max(Vt.z,.25),330.+120.*d/.5+90.*ir+40.*a); float gl=exp(-ir*ir*2.6); s.c=c*(.42+.62*a)*mix(vec3(1),.45+1.1*f,.40); s.glint=c*(.45+.8*f)*gl*(.15+1.0*a*a)*.95; s.metall=.25; s.rauh=uRauh; s.flor=.25; s.florC=mix(c,uC3,.3); s.huelle=.2; s.ao=mix(.42,1.,ss(.53,.40,length(k.xy))); }` },
-
   raden: { naht: GLATT, takt: '1./D_()', code: SPEK + /* glsl */ `
 // Wie RUND, aber gleich kräftig bis an die Stoßstelle. Nur für Rauschen um null, bevor daraus Kanten werden
 float rw(vec2 p){ return .7854*smoothstep(PER*.32,PER*.5,abs(umlauf(p.x))); }
@@ -621,4 +620,739 @@ void M(vec2 p,float h,inout S s){ vec2 mr; vec4 v=split(p,mr); vec3 r=h3(v.zw+5.
   vec2 di=vec2(cos(r.y*6.3),sin(r.y*6.3)),q=p-Vt.xy*.012; q.x-=PER*floor((floor(p.x*D_()+mr.x)-v.z)/ZELL+.5); // innerhalb eines Splitters springt die Lage nie
   float w=gn(q*vec2(6.,9.)+r.xy*30.)*.5+gn(q*21.+r2.xy*9.)*.16; float t=.42*r2.x+.55*w+.55*dot(Ht.xy,di)/max(Ht.z,.35)+.25*Vt.x; vec3 k=spek(t)*.75+spek(t+.37)*.25; k=mix(k,vec3(lum(k)),.18)*mix(vec3(1),uC2*1.3,.55); float gl=pow(sat(1.-length(Ht.xy/max(Ht.z,.35)*.7-(r2.yz-.5)*.9)),2.);
   s.c=mix(uC1*(.9+.2*w2r(p)),k*(.42+.25*r2.z),a); s.glint=a*k*(.16+1.0*gl); vec3 z=h3(DR*p*210.); float st=step(.985,z.x)*(1.-a)*sat(1.7-px*210.); s.c=mix(s.c,uC3,st*.8); s.rauh=.4; s.klar=1.; s.klarR=uRauh; }` },
+
+  lapis: { naht: GLATT, takt: '.5', code: /* glsl */ `
+// Weiches Rauschen um den Körper schließen, bevor daraus Kanten werden. Beide Enden werden so gewichtet, dass der Kontrast hinten gleich bleibt
+vec3 ende(vec2 p){ float x=umlauf(p.x),k=.5*smoothstep(PER*.36,PER*.5,abs(x)); return vec3(x,k,inversesqrt(1.-2.*k+2.*k*k)); }
+#define ZU(T,n,f) T n(vec2 p){ vec3 r=ende(p); T a=T(0); for(int i=0;i<(r.y>0.?2:1);i++) a+=f(vec2(i>0?r.x-PER*sign(r.x):r.x,p.y))*(i>0?r.y:1.-r.y); return a*r.z; }
+float welle0(vec2 p){ return gn(p*1.6); }
+ZU(float,welle,welle0)
+// Alles Weiche in einem Zug: Wolke, zwei Aderfelder, Flaum; dann ihre Stärken je Gegend, um 0
+vec4 feld0(vec2 q){ vec2 z=q+.16*vec2(gn(q*1.9+2.),gn(q*1.9+9.)),y=z+.022*vec2(gn(q*9.+4.),gn(q*9.+8.)); return vec4(.9*fbm(z*2.1+3.,4),gn(y*vec2(1.3,2.3)+5.),gn(DR*y*vec2(2.2,4.6)+1.),.5*gn(q*13.)); }
+vec4 dichte0(vec2 q){ return vec4(vn(q*1.7+8.),vn(q*6.+30.),vn(q*2.6+13.),vn(q*2.3+4.))-.5; }
+vec2 staub0(vec2 q){ return vec2(vn(q*4.1+20.)-.5,gn(q*8.)); }
+void felder(vec2 q,out vec4 f,out vec4 d,out vec2 s){ vec3 r=ende(q); f=d=vec4(0); s=vec2(0); for(int i=0;i<(r.y>0.?2:1);i++){ vec2 u=vec2(i>0?r.x-PER*sign(r.x):r.x,q.y); float w=(i>0?r.y:1.-r.y)*r.z; f+=w*feld0(u); d+=w*dichte0(u); s+=w*staub0(u); } }
+float H(vec2 p){ return .0035*welle(p); }
+// Pyrit: eckige Körner, je Rasterfeld höchstens eines. Es bleibt in seinem Feld, darum genügt ein Blick je Größe. x = Deckung, y = Helligkeit der Kristallfläche
+vec2 korn(vec2 q,float f,float d){ vec2 g=q*f,n=floor(g); ZELL=floor(PER*f+.5); vec3 r=h3(rz(n)+f); if(r.z>d) return vec2(0); vec2 v=g-n-.5-(r.xy-.5)*.42; float a=r.x*6.3,z=fract(r.z*91.7),R=(.12+.16*z)*(.55+.45*ss(0.,.25,d)); v=mat2(cos(a),-sin(a),sin(a),cos(a))*v; v.x*=.62+.5*r.y;
+  float m=max(max(abs(v.x),abs(v.y)),abs(v.x*.8+v.y*.66)*.98)+.05*gn(v*9.+r.xy*30.); return vec2(ss(px*f,-px*f,m-R)*sat(1.6-px*f*2.),fract(r.y*7.3+step(v.x*.7,v.y)*.37)); }
+void M(vec2 p,float h,inout S s){ vec2 t=Vt.xy/Vt.z,q=p-t*.004; vec4 fd,di; vec2 st; felder(q,fd,di,st); di+=.5; float w=.5+fd.x,fe=.5*vn(q*31.)+.5*vn(DR*q*57.);
+  // Kalzit: wolkige Adern, die sich in feine Fäden auflösen
+  float kr=.5+fd.w,a=abs(fd.y),b=abs(fd.z); float ma=ss(.42,.72,di.x); float dn=max(di.y,0.),ad=ss(.13*dn,.0,a+.05*kr)*ma*1.2+.6*ss(.055*dn,.0,b+.012*kr)*ss(.40,.75,di.z)+.5*ss(.80,1.10,ma*(1.-a*4.5)+.6*st.y+.4*(fe-.5)); float ho=ss(.26,.0,a)*ma;
+  vec3 k=mix(uC1*uC1*.42,uC1,ss(.18,.72,w+.22*(fe-.5))); k=mix(k,mix(uC1,uC2,.30),.6*ss(.72,1.05,w)+.42*ho*(.4+.6*fe)); k=mix(k,uC2,sat(ad*(.65+.5*fe)));
+  // Gold sitzt in Schwärmen an den Adern, dazwischen nur Staub
+  float d=mix(.02,.62,uFx)*(.10+1.25*ss(.16,.0,abs(a-.10))*ss(.2,.6,di.w)+.7*ss(.55,.8,st.x+.5)); vec2 g=korn(q,14.,d*.75),e=korn(q+vec2(0,3.3),28.,d); if(e.x>g.x) g=e; e=korn(q+vec2(0,7.1),58.,d*.9+.03*uFx); if(e.x>g.x) g=e;
+  s.c=mix(k,uC3*(.55+.75*g.y),g.x); s.metall=g.x; s.rauh=mix(.5,.26,g.x); s.klar=1.; s.klarR=uRauh; s.huelle=.10*(1.-g.x); s.glint=uC3*g.x*pow(sat(1.-length(Ht.xy/max(Ht.z,.35)-(g.y-.5)*vec2(1.3,.9))),3.)*1.6; }` },
+
+  achat: { naht: WEICH(0.03), takt: '1./D_()', code: ECKE + /* glsl */ `
+float D_(){return mix(1.2,3.2,uFx);}
+vec2 zz(vec2 p){ return .045*vec2(gn(p*3.1),gn(p*3.1+7.))+.010*gn(p*12.); }
+float H(vec2 p){ return .003*gn(p*1.6); }
+vec3 band(float i,float id){ vec3 r=h3(vec2(i,id*13.+3.)); vec3 k=r.x<.30?uC2:r.x<.56?mix(uC2,uC1,.38)*.9:r.x<.80?mix(uC2,uC3,.45):r.x<.92?uC3:uC1*.7; return k*(.74+.30*r.y); }
+void M(vec2 p,float h,inout S s){ float D=D_(); vec2 q=p-Vt.xy/Vt.z*.004,mr,en; q+=RUND(zz,q); ZELL=floor(PER*D+.5); vec4 v=ecke(q*D,1.,mr,en); vec3 r=h3(v.zw+5.); float id=r.x*50.,x=v.x,kern=mix(.17,.30,r.y);
+  // Bänder wachsen von der Wand nach innen, jede Druse mit eigener Folge
+  float y=x*44.+1.1*sin(x*31.+id),f=fract(y),i=floor(y),w=min(.5,px*D*60.+.06); vec3 k=mix(band(i,floor(id)),band(i+1.,floor(id)),ss(1.-w,1.,f)); k*=.88+.16*vn(vec2(x*260.,id+q.x*3.)); k=mix(uC3*.35,k,ss(.006,.016,x)); vec3 milch=mix(uC2,uC1,.30); if(x>kern-.07){ float mi=vn(q*48.); k=mix(k,milch*(.74+.28*mi),ss(kern-.055,kern-.044,x+.012*(mi-.5))); }
+  s.rauh=.5; s.klar=1.; s.huelle=.14;
+  if(x>kern-.07){ // Kristallkern: jede Zelle eine Quarzspitze, ihre Flächen zeigen zur nächsten Kante. Der Rand entscheidet je Spitze, darum ist er gezackt
+    vec2 m2,e2; vec3 zw=gK2; float K=D*8.; ZELL=floor(PER*K+.5); vec4 c=ecke(q*K,.95,m2,e2); vec3 z=h3(c.zw+9.); float xc=min(x-dot(m2/8.,en),zw.z-dot(m2/8.,zw.xy)),tief=ss(kern,kern+.16,xc),a=ss(kern-.004,kern+.004,xc+(c.x-.2)*.012);
+    vec3 n=normalize(vec3((e2*(.55+.5*z.x)+(z.xy-.5)*.7)*min(1.6,.35+.65*uRelief),1.)); float li=sat(dot(n,normalize(Lt+vec3(0,0,.2)))),sp=pow(sat(dot(n,normalize(Ht))),40.); vec3 qz=mix(milch,uC1,ss(.0,.30,tief)); qz=mix(qz,uC1*uC1*.8,ss(.4,1.,tief)*.7);
+    float fa=.36+1.45*li*li*li+.45*z.z*z.z; vec3 kk=qz*fa*mix(.55,1.,ss(.0,.10,c.x)); kk+=uC2*.10*ss(.03,.0,abs(c.x-.02))*li;
+    k=mix(k,kk,a); s.glint=a*(mix(uC2,qz,.3)*sp*2.6); s.eigen=a*uC1*uKey*.22*pow(1.-li,2.)*z.y; s.klar=1.-.75*a; s.huelle=.14*(1.-a); s.ao=1.-.3*a*tief; }
+  s.c=k; s.klarR=uRauh; }` },
+
+  pallasit: { naht: GLATT, takt: '1./4.', code: ECKE + /* glsl */ `
+vec2 zz(vec2 p){ return .030*vec2(gn(p*5.),gn(p*5.+7.)); }
+// Weiches Rauschen um den Körper schließen, bevor daraus Kanten werden. Beide Enden werden so gewichtet, dass der Kontrast hinten gleich bleibt
+vec3 ende(vec2 p){ float x=umlauf(p.x),k=.5*smoothstep(PER*.36,PER*.5,abs(x)); return vec3(x,k,inversesqrt(1.-2.*k+2.*k*k)); }
+#define ZU(T,n,f) T n(vec2 p){ vec3 r=ende(p); T a=T(0); for(int i=0;i<(r.y>0.?2:1);i++) a+=f(vec2(i>0?r.x-PER*sign(r.x):r.x,p.y))*(i>0?r.y:1.-r.y); return a*r.z; }
+float welle0(vec2 p){ return gn(p*1.6); }
+ZU(float,welle,welle0)
+float H(vec2 p){ return .003*welle(p); }
+// Eisenplatten nach dem Ätzen: Balken in drei Richtungen, jede fängt das Licht in einem anderen Winkel. x = Helligkeit
+float platten(vec2 q){ float b=.48; for(int i=0;i<3;i++){ float a=float(i)*1.0472+.3; vec2 d=vec2(cos(a),sin(a)),N=floor(PER*d.yx*vec2(32.,2.2)+.5),u=vec2(q.y*d.x*32.-q.x*N.x/PER,q.x*N.y/PER+q.y*d.y*2.2); // ein Umlauf = N ganze Balken und Längen
+    float n=floor(u.x),k0=floor((n+.25)/N.x+.5),m=n-N.x*k0; vec3 r=h3(vec2(m,floor(u.y+m*.37)+N.y*k0+float(i)*50.)); if(r.z<.52) continue;
+    float k=dot(Ht.xy/max(Ht.z,.35),d)*2.2+(r.x-.5)*.9; b=(.40+.85*exp(-k*k))*(1.-.45*ss(.44-px*32.,.47,abs(fract(u.x)-.5))*sat(1.5-px*60.)); } return b; }
+void M(vec2 p,float h,inout S s){ const float D=4.; vec2 q0=p-Vt.xy/Vt.z*.003,q=q0+RUND(zz,q0),mr,en; ZELL=floor(PER*D+.5); vec4 v=ecke(q*D,1.,mr,en); vec3 r=h3(v.zw+5.),r2=h3(v.zw+31.); float gap=mix(.015,.17,uFx)*(.6+.8*r.x); float d=v.x-gap-.16*ss(.38,.85,v.y); d=r.z<.10*uFx*2.?-.2:d; float a=ss(-px*D,px*D,d);
+  vec3 m=a<1.?uC3*platten(q0):uC3; m=mix(m,uC3*.85,ss(-.045,-.03,d)); m*=1.-.75*ss(-.022,.0,d);
+  vec3 k=uC1,e=vec3(0); if(a>0.){
+  // Olivin: Licht fällt auf einer Seite ein und sammelt sich gegenüber
+  vec2 t=Vt.xy/Vt.z,qi=-mr/D-t*.03; // Lage im Kristall, damit sein Inneres hinten nicht abreißt
+  float gl=sat(.45+1.1*dot(mr,Lt.xy)),wo=vn(qi*9.+r.xy*30.); k=mix(uC1,uC2,sat(r2.x*1.35-.32+.5*(wo-.5))); float fl=dot(-mr,vec2(cos(r.y*6.3),sin(r.y*6.3)))+.10*(r2.y-.5); float kn=ss(-.01,.01,fl+.05*gn(qi*6.));
+  float ri=pow(sat(1.-abs(gn(qi*vec2(5.,13.)*DR+r.xy*20.))*7.),5.); float ti=ss(.0,.15,d);
+  // Bruchflächen im Inneren: zwei schräge Ebenen je Kristall, tiefer liegend und darum stärker verschoben
+  vec2 o=-mr-t*.10; float w2=r2.z*6.3,f2=dot(o,vec2(cos(w2),sin(w2)))+.22*(r.x-.5)+.03*gn(qi*8.),k2=ss(-.012,.012,f2);
+  float he=.16+1.5*gl*gl*gl+.30*wo+.34*kn*exp(-abs(fl)*4.)+.42*k2*exp(-abs(f2)*6.); e=mix(k*k,k,sat(he))*he*1.25*mix(.12,1.,ti)+mix(k,vec3(1),.3)*.5*ss(.9,1.8,he)*ti; e+=mix(k,vec3(1,.95,.8),.5)*ri*.22*ti*gl; }
+  s.c=mix(m,k*.25,a); s.metall=1.-a; s.rauh=mix(.30,.4,a); s.eigen=a*e*(.30+.70*uKey)*(.55+.3*Lt.z); s.klar=mix(.25,1.,a); s.klarR=uRauh; }` },
+
+  sgraffito: { naht: GLATT, takt: '2./3.4', schatten: .030, code: /* glsl */ `
+// Weiches Rauschen um den Körper schließen, bevor daraus Kanten werden. Beide Enden werden so gewichtet, dass der Kontrast hinten gleich bleibt
+vec3 ende(vec2 p){ float x=umlauf(p.x),k=.5*smoothstep(PER*.36,PER*.5,abs(x)); return vec3(x,k,inversesqrt(1.-2.*k+2.*k*k)); }
+#define ZU(T,n,f) T n(vec2 p){ vec3 r=ende(p); T a=T(0); for(int i=0;i<(r.y>0.?2:1);i++) a+=f(vec2(i>0?r.x-PER*sign(r.x):r.x,p.y))*(i>0?r.y:1.-r.y); return a*r.z; }
+// Abplatzer und Wolken
+vec2 platz0(vec2 p){ return vec2(gn(p*7.+2.),gn(p*31.)); }
+ZU(vec2,platz,platz0)
+float wolke0(vec2 p){ return fbm(p*2.2+3.,3); }
+ZU(float,wolke,wolke0)
+// Zirkelornament in Reihen: Rosetten im Kreis, dazwischen ein Flechtband. d > 0: stehen gebliebener Deckputz, d < 0: ausgekratzt
+const float F=3.4,RE=1.56;
+// Blüte aus Zirkelschlägen: alle Blätter werden auf eines gefaltet
+float bluete(vec2 v,bool acht){ v=abs(v); vec2 u; if(acht){ if(v.y>v.x) v=v.yx; float k=dot(v,vec2(-.3827,.9239)); if(k>0.) v-=2.*k*vec2(-.3827,.9239); u=vec2(v.x,abs(v.y)); } else { float k=dot(v,vec2(-.866,.5)); if(k>0.) v-=2.*k*vec2(-.866,.5); u=vec2(.866*v.x+.5*v.y,abs(.866*v.y-.5*v.x)); }
+  float l=length(v),d; if(acht){ d=min(.240-length(u-vec2(.190,-.175)),l-.120); return max(d,max(.092-l,0.)>0.?min(.092-l,l-.030):-1.); } d=.2535-length(u-vec2(.180,-.1785)); d=min(d,max(u.y-.007,max(.09-u.x,u.x-.27))); return max(d,.028-length(u-vec2(.247,.143))); }
+float orn(vec2 p,out float zone){ vec2 g=p*F; g+=.010*sin(g.yx*vec2(5.3,6.28319)+vec2(0.,1.)); float re=floor(g.y/RE),y=g.y-re*RE,ix=floor(g.x),x=g.x-ix-.5; zone=0.; float d;
+  if(y<1.){ vec2 v=vec2(x,y-.5); float l=length(v); if(l<.425){ zone=1.; d=max(bluete(v,mod(ix+re,2.)>.5),l-.392); } else { vec2 e=.5-abs(v); d=max(.031-abs(l-.45),.105-e.x-e.y); } d=max(d,.022-min(y,1.-y)); }
+  else { float b=y-1.28,c=.150*cos(2.*PI*g.x),n=1./sqrt(1.+.888*sat(1.-c*c*44.44)); float o=mod(floor(g.x*2.),2.)<.5?1.:-1.; float d1=.040-abs(b-c*o)*n,d2=.040-abs(b+c*o)*n; d=max(d1,min(d2,-d1-.022)); d=max(d,.034-length(vec2(abs(abs(x)-.25)-.25,b))); d=max(d,.022-min(y-1.,RE-y)); d=max(d,.012-abs(abs(b)-.215)); }
+  return d; }
+// Alter: Der Deckputz platzt zuerst an den Kanten ab
+vec2 gA; // aus H, M braucht es gleich danach wieder
+float kante(vec2 p,vec2 a,out float zone){ float d=orn(p,zone); return d-uFx*(.05*ss(.0,.5,a.x)+.02*a.y)*1.2; }
+float H(vec2 p){ gA=platz(p); float z,d=kante(p,gA,z),a=ss(-.004,.020,d); return .0125*a+(1.-a)*.0012*sin(dot(p,z>.5?vec2(150.,60.):vec2(60.,-170.))+2.*sin(p.y*23.))*sat(1.4-px*150.)+.0011*gn(p*62.); }
+void M(vec2 p,float h,inout S s){ float z,d=kante(p,gA,z),w=max(.006,px*F); float a=ss(-w,w,d); float wo=.5+.9*wolke(p),ko=vn(p*150.); vec3 o=uC1*(.86+.20*wo)*(.94+.10*ko); o=mix(o,mix(uC1,uC2,.35),.25*ss(.55,.95,vn(p*vec2(9.,5.)+4.)));
+  vec3 u=mix(uC2,uC3,z)*(.72+.34*wo+.26*ko); u=mix(u,uC1,.16*ss(.6,.95,vn(p*(z>.5?vec2(60.,24.):vec2(24.,70.))))); 
+  s.c=mix(u,o,a); s.rauh=uRauh; s.f0=.02; s.ao=mix(.62+.38*ss(.0,-.06,d),1.,a); }` },
+
+  meteor: { naht: GLATT, code: /* glsl */ `
+// Widmanstätten: Eisenbalken in drei Kristallrichtungen. Reihe und Lage hängen so an x und y, dass das Gitter nach einem Umlauf aufgeht.
+float D_(){return mix(10.,30.,uFx);}
+// x = Abstand zum Balkenrand, y = Richtung (-1 = Zwickel), zw = Zufall des Balkens
+vec4 balken(vec2 p,out vec2 l){ l=p; float zu=.0022*gn(p*31.)+.0010*gn(p*83.); vec4 o=vec4(0,-1,0,0); float rang=-1.; for(int i=0;i<6;i++){ if(i==3&&o.y>=0.) break; int j=i%3; vec2 t=j==0?vec2(.927,.375):j==1?vec2(.139,.990):vec2(-.799,.602); float f=D_()*(i<3?1.:2.1),z=floor(PER*f*t.y+.5); ZELL=z; float v=-z/PER*p.x+f*t.x*p.y+float(i)*.37,n=floor(v),c=rz(vec2(n,0)).x; vec3 r=h3(vec2(c,float(i)*7.+3.));
+    float a=v-n-.5,L=f*(.06+.09*r.x),s=(p.y-a/f*t.x)/t.y*L+r.y*17.,m=floor(s); vec3 q=h3(vec2(c,m*9.+float(i)+90.)); if(q.z>(i<3?.72:.85)||q.z<rang) continue; s-=m;
+    float d=min((.36+.12*r.z-abs(a))/f,(min(s-.20*q.x+a*.577*L/f,1.-.20*q.y-s-a*.577*L/f)/L)*.87); d+=zu*(i<3?1.:.6); if(d>0.){ rang=q.z; l=vec2(dot(p,t),a/f); o=vec4(d,float(j),q.x,r.y); } } return o; }
+float H(vec2 p){ vec2 l; vec4 b=balken(p,l); return (b.y<0.?.0004*gn(p*70.):.0007*ss(.0050,.0015,b.x)+.0003)+.004*gn(p*1.8); }
+void M(vec2 p,float h,inout S s){ vec2 l; vec4 b=balken(p,l); vec3 hn=normalize(Ht); float fern=sat(1.4-px*110.); vec3 c;
+  if(b.y<0.){ float a=vn(l*vec2(150.,40.))*.5+vn(DR*l*vec2(40.,150.))*.5; c=mix(uC3,uC2,.35+.7*(a-.5)*fern); s.rauh=uRauh+.22; }
+  else { float w=b.y*2.094+.9+(b.w-.5)*.5; vec2 n=vec2(cos(w),sin(w))*(.36+.2*b.z); float a=pow(sat(dot(normalize(vec3(n,1.)),hn)),22.),k=dot(Ht.xy,vec2(cos(w),sin(w)))/max(Ht.z,.35); float ne=ss(.40,.5,vn(vec2(l.x*60.+l.y*90.*(b.z-.5),b.z*40.)));
+    float g=.34+(b.y<.5?.22:b.y<1.5?-.16:0.)+.75*k+.45*a+.22*(b.z-.5); c=mix(uC2*.55,uC1*1.22,sat(g))*(1.+(.26*(vn(p*150.+b.zw*50.)-.5)+.16*gn(p*24.+b.zw*50.)-.13*ne)*fern); s.glint=uC1*a*.55; s.rauh=uRauh+.05*b.w; float ra=ss(.0032+px,.0018,b.x); c=mix(c,uC1*1.12,ra*.35); c*=1.-.75*ss(.0022+px*.8,.0,b.x); }
+  s.c=c; s.metall=1.; }` },
+
+  bismut: { naht: GLATT, takt: '1./F_()', schatten: .080, code: /* glsl */ `
+// Hohlkristalle: Die Kanten wachsen schneller als die Mitte, so entsteht eine eckige Treppe nach innen. Wer obenauf liegt, bleibt ganz, sonst ragten Splitter aus den Mulden.
+float F_(){return mix(1.7,4.4,uFx);}
+// x = Höhe, y = Stufe, z = Lage auf der Stufe, w = Kristall
+float gRand; // Abstand zum Umriss des obersten Kristalls
+vec4 stufen(vec2 p){ ZELL=floor(PER*F_()+.5); vec2 g=p*F_(),n=floor(g); vec4 o=vec4(-9,0,0,0); float rang=-99.; for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 c=n+vec2(x,y); vec3 r=h3(rz(c)+3.),u=h3(rz(c)+57.); vec2 v=g-c-.5-(r.xy-.5)*.6; float a=(r.z-.5)*.75; v=mat2(cos(a),-sin(a),sin(a),cos(a))*v; v.x*=.75+.5*u.x;
+    vec2 e=abs(v); float d=max(e.x,e.y),R=.34+.29*u.y,q=e.x>e.y?(v.x>0.?0.:.5):(v.y>0.?.25:.75); float t=(R-d)/.105+q,k=floor(t),z=t-k,st=k-1.+ss(.0,.20,z); float hh=.42*u.z+(t<1.?(t-1.)*.20:-min(st,1.5+4.*u.x)*.085)+dot(v,r.yx-.5)*.24; float ra=d<R?9.+u.z:hh; if(ra>rang){ rang=ra; gRand=abs(R-d); o=vec4(hh,k,z,r.x+u.y*3.); } } return o; }
+float H(vec2 p){ return stufen(p).x*.62/F_()+.0002*gn(p*40.); }
+vec3 anlauf(float t){ t=fract(t)*3.; return t<1.?mix(uC1,uC2,ss(.0,1.,t)):t<2.?mix(uC2,uC3,ss(.0,1.,t-1.)):mix(uC3,uC1,ss(.0,1.,t-2.)); }
+void M(vec2 p,float h,inout S s){ vec4 k=stufen(p); float t=k.w*.31+k.y*.13+.03*k.z+.38*gn(p*2.2)+.12*gn(p*8.)+.35*(1.-Vt.z); vec3 c=anlauf(t); c=mix(c,c*duenn(max(Vt.z,.2),260.+190.*fract(t))*1.6,.25);
+  float w=px*F_()*10.,ka=ss(.20-w,.24,k.z)*ss(.34+w,.24,k.z); s.c=mix(c,vec3(1),.10+.55*ka)*mix(.55,1.,ss(.0,.2,k.z))*(.93+.12*vn(p*90.)); s.c*=.35+.65*ss(.0,.012+px*F_()*2.,gRand); s.metall=1.; s.rauh=uRauh+.10*ss(.3,.0,k.z); s.ao=mix(.30,1.,ss(-.45,.30,k.x))*mix(.6,1.,ss(1.,.8,k.z)); }` },
+
+  guilloche: { naht: GLATT, takt: '1./F_()', code: /* glsl */ `
+// Wie RUND, aber gleich kräftig bis an die Stoßstelle. Nur für Rauschen um null, bevor daraus Kanten werden
+float rw(vec2 p){ return .7854*smoothstep(PER*.32,PER*.5,abs(umlauf(p.x))); }
+vec2 rl(vec2 p,float k){ float x=umlauf(p.x); return vec2(x-PER*k*sign(x),p.y); }
+#define RING(t,f,g) t g(vec2 p){ float k=rw(p); t s=t(0); int n=k>0.?2:1; for(int i=0;i<n;i++) s+=f(rl(p,float(i)))*(i==0?cos(k):sin(k)); return s; }
+// Gestochene Wellenlinien um versetzte Mittelpunkte, darüber farbiger Lasurlack
+float F_(){return mix(1.5,3.8,uFx);}
+vec2 mitte(vec2 p){ vec2 g=p*F_(); float j0=floor(g.y/.866+.5); vec2 b=vec2(9); for(int d=-1;d<=1;d++){ float j=j0+float(d),o=.5*mod(j,2.); vec2 v=vec2(g.x-o-floor(g.x-o+.5),g.y-j*.866); if(dot(v,v)<dot(b,b)) b=v; } return b; }
+float linie(vec2 b){ float r=length(b),a=atan(b.y,b.x+1e-6); return r*26.+1.15*cos(a*18.+r*5.)*ss(.04,.30,r)*step(r,.455); }
+float rahmen(float r,float w){ return max(ss(.012+w,.008,abs(r-.468)),ss(.032+w,.028,r)); }
+float w1(vec2 p){ return gn(p*1.6); } RING(float,w1,w1r)
+float H(vec2 p){ vec2 b=mitte(p); float f=abs(fract(linie(b))-.5)*2.; return mix(f*.009*sat(2.2-px*F_()*75.),.012,rahmen(length(b),px*F_()))/F_()+.004*w1r(p); }
+void M(vec2 p,float h,inout S s){ vec2 b=mitte(p-Vt.xy/Vt.z*.006); float e=.003,l=linie(b); vec2 g=vec2(linie(b+vec2(e,0))-l,linie(b+vec2(0,e))-l); g/=max(length(g),1e-4); float f=abs(fract(l)-.5)*2.,fern=sat(2.2-px*F_()*75.),r=length(b);
+  vec3 k=mix(uC1*.55,uC1*1.45,mix(.6,f,fern))*mix(1.2,.72,ss(.05,.45,r))*mix(1.,.6,ss(.48,.50,r)); vec2 hx=Ht.xy/max(Ht.z,.35); float a=dot(hx,vec2(-g.y,g.x)),n=dot(hx,g); float gl=exp(-a*a*9.)*exp(-n*n*.7);
+  s.c=mix(k,uC2,gl*.5); s.metall=1.; s.rauh=.30; s.an=.85; s.ad=vec2(-g.y,g.x); s.glint=mix(uC1,uC2,.5)*gl*mix(.7,f,fern); float ra=rahmen(r,px*F_()); s.c=mix(s.c,mix(uC2,uC1,.35),ra); s.an*=1.-ra; s.glint*=1.-ra*.7; s.klar=1.; s.klarR=uRauh; s.klarGlatt=.95; }` },
+
+  tsugaru: { naht: GLATT, code: /* glsl */ `
+// Wie RUND, aber gleich kräftig bis an die Stoßstelle. Nur für Rauschen um null, bevor daraus Kanten werden
+float rw(vec2 p){ return .7854*smoothstep(PER*.32,PER*.5,abs(umlauf(p.x))); }
+vec2 rl(vec2 p,float k){ float x=umlauf(p.x); return vec2(x-PER*k*sign(x),p.y); }
+#define RING(t,f,g) t g(vec2 p){ float k=rw(p); t s=t(0); int n=k>0.?2:1; for(int i=0;i<n;i++) s+=f(rl(p,float(i)))*(i==0?cos(k):sin(k)); return s; }
+// Bunte Lackschichten über getupftem Grund, plan geschliffen: Der Schliff legt die Schichten als Höhenlinien frei
+float berg(vec2 p){ float f=mix(3.,7.5,uFx); vec2 q=p*f+.22*vec2(gn(p*f*1.9),gn(p*f*1.9+5.)); return .62*gn(q)+.34*gn(DR*q*1.9+3.)+.10*gn(q*4.3+9.); } RING(float,berg,bergr)
+// Eine Folge von Schichten: breite dunkle und farbige, dazwischen dünne helle
+vec3 folge(float x,float w){ vec3 d=uC1*.05+.004,k=d; 
+  #define B(a,c) k=mix(k,c,ss(a-w,a+w,x));
+  B(.20,uC2) B(.27,uC1) B(.50,uC1*.45) B(.56,uC2) B(.61,uC3) B(.74,mix(uC2,vec3(.9),.45)) B(.79,uC3*.35) B(.88,uC1) B(.97,d) return k; }
+float w1(vec2 p){ return gn(p*1.5); } RING(float,w1,w1r)
+float H(vec2 p){ return .003*w1r(p); }
+void M(vec2 p,float h,inout S s){ vec2 q=p-Vt.xy/Vt.z*.003; float t=bergr(q)*2.6+.35; vec3 k=folge(fract(t),.008+px*7.); k*=.92+.14*vn(q*40.);
+  vec3 r=h3(q*170.); float fern=sat(1.6-px*170.); s.glint=uC2*step(.90,r.z)*pow(sat(dot(normalize(vec3((r.xy-.5)*.8,1.)),normalize(Ht))),50.)*fern;
+  s.c=k; s.rauh=.5; s.klar=1.; s.klarR=uRauh; s.huelle=.12; }` },
+
+  filigran: { naht: GLATT, takt: '1./N_()', code: /* glsl */ `
+// Wie RUND, aber gleich kräftig bis an die Stoßstelle. Nur für Rauschen um null, bevor daraus Kanten werden
+float rw(vec2 p){ return .7854*smoothstep(PER*.32,PER*.5,abs(umlauf(p.x))); }
+vec2 rl(vec2 p,float k){ float x=umlauf(p.x); return vec2(x-PER*k*sign(x),p.y); }
+#define RING(t,f,g) t g(vec2 p){ float k=rw(p); t s=t(0); int n=k>0.?2:1; for(int i=0;i<n;i++) s+=f(rl(p,float(i)))*(i==0?cos(k):sin(k)); return s; }
+// Glasstäbe mit eingedrehten Fäden, schräg nebeneinander verschmolzen. Jeder Faden ist eine Schraubenlinie: vorn hell, hinten gedämpft.
+float N_(){return mix(3.6,10.,uFx);}
+vec2 stab(vec2 p){ return vec2((p.x+.42*p.y)*N_(),(p.y-.42*p.x)*N_()); }
+float w1(vec2 p){ return gn(p*1.7); } RING(float,w1,w1r) float w2(vec2 p){ return gn(p*1.4); } RING(float,w2,w2r)
+float H(vec2 p){ float a=fract(stab(p).x)*2.-1.; return .055*sqrt(max(0.,1.-a*a*.92))/N_()+.004*w1r(p); }
+float strich(float x,float w,float w0){ float d=abs(fract(x)-.5); return ss(w+w0,w-w0,.5-d)*sat(1.6-w0*3.); }
+// n Fäden auf dem Mantel mit Radius R: x = vorn, y = hinten
+vec2 wendel(float a,float y,float R,float n,float w,float e){ float s=a/R; if(abs(s)>1.) return vec2(0); float f=asin(clamp(s,-1.,1.))/6.283185,k=e*n/(6.283185*R*max(.22,sqrt(max(0.,1.-s*s)))); return vec2(strich((f+y)*n,w,k),strich((.5-f+y)*n,w,k)); }
+void M(vec2 p,float h,inout S s){ float N=N_(); ZELL=floor(PER*N+.5); vec2 g=stab(p),z=rz(vec2(floor(g.x),0.)); g.y+=.42*(floor(g.x)-z.x); float a=fract(g.x)*2.-1.,e=px*N*2.2; vec3 r=h3(z+5.); float art=mod(z.x,2.)<.5?0.:r.x<.5?1.:2.;
+  a-=Vt.x/Vt.z*.10*(1.-a*a); float y=g.y*.30+r.y,vorn=0.,hint=0.,gold=0.,se=1.;
+  if(art<.5){ vec2 f=wendel(a,y,.84,10.,.17,e); vorn=f.x; hint=f.y; gold=ss(.10+e,.10,abs(a)); }
+  else if(art<1.5){ float t=y*6.283185*1.1,c=sin(t),b=a/(abs(c)<.03?.03:c); float in_=ss(.86+e/max(abs(c),.1),.86,abs(b)); vorn=in_*strich(b*3.5+.5,.27,e*1.75/max(abs(c),.12))*(.62+.38*cos(t)*sign(b)); vec2 f=wendel(a,y*1.1+.25,.90,2.,.045,e); gold=f.x; hint=f.y*.6; }
+  else { vec2 f=wendel(a,-y*1.25,.88,4.,.21,e),i=wendel(a,y*1.6,.42,3.,.24,e); vorn=f.x; hint=max(f.y,i.y); gold=i.x*(1.-f.x); }
+  float ra=sqrt(max(0.,1.-a*a)),kl=ss(1.,.86,abs(a)); vec2 q=lage2(p); float li=.42+.55*ss(-.6,.7,q.y+.5*a+Lt.x*.3)+.35*w2r(p);
+  vec3 glas=uC1*(.30+.95*li)*(.45+.75*ra); vec3 k=mix(glas,mix(uC1,uC2,.40)*.75,hint*.85); k=mix(k,uC3,gold); k=mix(k,uC2,vorn); k*=mix(.42,1.,kl);
+  s.c=k*.62; s.eigen=k*(.26+.20*Lt.z)*(.3+.7*uKey); s.rauh=.35; s.f0=.05; s.klar=1.; s.klarR=uRauh; s.huelle=.4; }` },
+
+  kammzug: { naht: GLATT, takt: '2./N_()', code: /* glsl */ `
+// Wie RUND, aber gleich kräftig bis an die Stoßstelle. Nur für Rauschen um null, bevor daraus Kanten werden
+float rw(vec2 p){ return .7854*smoothstep(PER*.32,PER*.5,abs(umlauf(p.x))); }
+vec2 rl(vec2 p,float k){ float x=umlauf(p.x); return vec2(x-PER*k*sign(x),p.y); }
+#define RING(t,f,g) t g(vec2 p){ float k=rw(p); t s=t(0); int n=k>0.?2:1; for(int i=0;i<n;i++) s+=f(rl(p,float(i)))*(i==0?cos(k):sin(k)); return s; }
+// Aufgeschmolzene Fäden, mit dem Haken abwechselnd nach oben und unten gekämmt. Der Zinndampf legt einen Lüster darüber.
+float N_(){return mix(3.,8.,uFx);}
+vec2 weich(vec2 p){ return vec2(.034,.075)*vec2(gn(p*2.6),gn(p*1.9+7.)); }
+// Höhe im Fadenfeld: spitz, wo der Haken lief, dazwischen bogenförmig nachgezogen
+float zug(vec2 p){ p+=RUND(weich,p); float x=p.x*N_()*.5,d=abs(fract(x)-.5)*2.,k=1.-exp(-4.2*d),l=1.-exp(-4.2*(1.-d)); return p.y+(k-l)*(.80/N_()); }
+float w1(vec2 p){ return .0045*gn(p*1.7)+.0007*gn(p*9.); } RING(float,w1,w1r) float w2(vec2 p){ return gn(p*3.1+4.); } RING(float,w2,w2r) float w3(vec2 p){ return gn(p*9.); } RING(float,w3,w3r)
+vec3 w4(vec2 p){ return vec3(gn(p*1.5+2.),gn(p*1.3+9.),gn(p*2.2+5.)); } RING(vec3,w4,w4r)
+float H(vec2 p){ return w1r(p); }
+void M(vec2 p,float h,inout S s){ vec2 q=p-Vt.xy/Vt.z*.006; float N=N_(),y=zug(q),D=N*2.1,v=y*D,e=min(.5,px*D*3.2),j=floor(v),f=fract(v); vec3 r=h3(vec2(j,4.));
+  float g=.07+.24*r.x*r.x+.12*w2r(q)*r.y+.03*w3r(q)+.05,fa=ss(g+.05+e,g-.03-e,abs(f-.5)); // Faden
+  float fein=vn(vec2(v*9.,lx(q.x)*2.))*.6+vn(vec2(v*23.,3.))*.4; vec3 wo=w4r(q); vec2 hx=Ht.xy/max(Ht.z,.35);
+  float gl=exp(-dot(hx,hx)*.9),nm=235.+60.*wo.x+40.*fein+60.*(1.-Vt.z)+30.*dot(hx,vec2(.6,.8)); vec3 fi=duenn(max(Vt.z,.2),nm),fu=duenn(max(Vt.z,.2),nm+175.+130.*wo.y+70.*f);
+  vec3 gr=mix(uC1*(.55+.6*fein),mix(uC3,vec3(lum(uC3)*1.2),.25)*(.15+1.6*fu),sat(.50+.45*wo.z)),fd=uC2*(.62+.42*fein)*mix(vec3(1),.45+1.1*fi,.30);
+  float rand=ss(.0,.10+e,abs(abs(f-.5)-g)); vec3 k=mix(gr,fd,fa)*mix(.62,1.18,rand);
+  s.c=k; s.metall=mix(.72,.86,fa); s.rauh=mix(.30,.24,fa)+.08*fein; s.glint=mix(uC3*fu,uC2*fi,fa)*gl*(.12+.30*fein); s.klar=.8; s.klarR=uRauh; }` },
+
+  kobaltranke: { naht: GLATT, takt: '1./F_()', code: /* glsl */ `
+// Mit dem Pinsel gemalte Ranken: Jede Spirale läuft in eine Blüte, benachbarte Spiralen berühren sich und bilden ein endloses Netz
+float F_(){return mix(1.7,4.6,uFx);}
+vec2 hand(vec2 p){ return .010*vec2(gn(p*5.),gn(p*5.+7.))+.0022*vec2(gn(p*23.),gn(p*23.+3.)); }
+vec4 feld(vec2 p){ ZELL=floor(PER*F_()+.5); vec2 g=p*F_(),e=vec2(1.,1.7320508); vec2 a=floor(g/e)+.5,b=floor(g/e-.5)+1.; vec2 u=g-a*e,v=g-b*e; return dot(u,u)<dot(v,v)?vec4(u,rz(vec2(a.x-.5,a.y*2.))):vec4(v,rz(vec2(b.x-1.,b.y*2.+31.))); }
+float H(vec2 p){ return .007*fbm(p*2.+2.,2)+.0002*gn(p*46.); }
+// Blatt mit Spitze: x = Umriss, y = Füllung, z = Mittelrippe
+vec3 blatt(vec2 u,float L,float B,float e){ float t=u.x/L; if(t<0.||t>1.) return vec3(0); float w=B*sin(PI*pow(t,.72))*(1.-.35*t),d=abs(u.y)-w; return vec3(ss(.011+e,.004,abs(d+.004)),ss(e,-e,d),ss(.007+e,.002,abs(u.y))*ss(1.,.7,t)); }
+void M(vec2 p,float h,inout S s){ vec2 q=p-Vt.xy/Vt.z*.008; q+=RUND(hand,q); float F=F_(),e=px*F*1.1; vec4 k=feld(q); vec3 r=h3(k.zw+7.); float l=length(k.xy),dir=r.z<.5?1.:-1.,an=atan(k.y*dir,k.x);
+  float lin=0.,fl=0.; float t=fract(an/6.283185+floor(r.x*6.)/6.); // 0..1 einmal um die Blüte
+  float R=.485-.275*ss(.62,1.03,t),st=ss(.013+e,.004,abs(l-R)-.009*sin(t*PI)+.006*ss(.08,.0,t)); lin=st*ss(.0,.01,t);
+  // Blätter an der Ranke: innen dicht, außen eins je Zwickel, wo drei Spiralen zusammenkommen
+  for(int i=0;i<2;i++){ float m=i==0?8.:6.,o=t*m,j=floor(o); if(j>(i==0?5.:3.)) continue; float sg=i==0?-1.:1.,a0=(j+(i==0?.06:.24))/m,R0=.485-.275*ss(.62,1.03,a0); vec2 u=vec2((t-a0)*6.283185*R0,(l-R0)*sg); float w=i==0?.80:.60; u=mat2(cos(w),-sin(w),sin(w),cos(w))*u; float L=i==0?.200:.160; vec3 b=blatt(u,L*(.85+.3*h3(k.zw+j).y),i==0?.044:.034,e); lin=max(lin,max(b.x,b.z*.8)); fl=max(fl,b.y*(.45+.35*u.y/.03)); }
+  // Blüte: drei Kränze, von hinten nach vorn
+  float n=5.+floor(r.y*3.),wob=0.; for(int i=0;i<3;i++){ float fi=float(i),R1=i==0?.256:i==1?.178:.098,c=(an*n/6.283185+fi*.5+r.x),pe=abs(fract(c)-.5)*2.; float ro=R1*(1.-.30*pe*pe*pe+.045*cos(c*6.283185*3.)*(1.-pe)); float d=l-ro; float in_=ss(e,-e,d); lin*=1.-in_; fl*=1.-in_;
+    float x=l/ro; fl=max(fl,in_*(i==0?.30+.55*ss(.95,.55,x):i==1?.14+.60*ss(.95,.45,x):.55)); lin=max(lin,ss(.010+e,.003,abs(d+.004))); lin=max(lin,in_*ss(.10,.02,(1.-pe)*l*3.)*ss(.45,.7,x)*.9); lin=max(lin,in_*.45*ss(.35,.1,abs(fract(c*5.)-.5))*ss(.96,.6,x)*ss(.35,.6,x)*sat(1.5-e*40.)); }
+  lin=max(lin,ss(.030+e,.022,l)); fl*=1.-ss(.05,.042,l)*.8;
+  // Dreipunkt in den Zwickeln
+  { vec2 a=abs(k.xy); vec2 c1=vec2(0.,.57735),c2=vec2(.5,.288675); vec2 d=dot(a-c1,a-c1)<dot(a-c2,a-c2)?a-c1:a-c2; lin=max(lin,ss(.022+e,.013,length(d))); }
+  // Pinsel: Farbe sammelt sich, blutet leicht in die Glasur aus und brennt an dicken Stellen schwarz durch
+  float w=.5+.8*fbm(q*9.+4.,3),ti=sat(lin*(.80+.30*w)+fl*(.62+.55*w)); vec3 po=uC2*(.97+.05*gn(q*2.)); vec3 k1=mix(po,mix(uC2,uC1,.72),ss(.02,.45,ti)); k1=mix(k1,uC1,ss(.40,.80,ti)); k1=mix(k1,uC3,ss(.80,1.10,ti+.35*ss(.55,.8,vn(q*60.))*lin)*.85); 
+  s.c=k1; s.rauh=.5; s.klar=1.; s.klarR=uRauh; s.f0=.03; s.huelle=.18; }` },
+
+  raku: { naht: WEICH(0.04), takt: '2./D_()', code: /* glsl */ `
+// Rotglühend aus dem Ofen in Sägespäne: Der Rauch färbt Risse und nackten Ton schwarz, wo Sauerstoff fehlte, schlägt Kupfer als Lüster aus
+// Die feinen Risse werden nur gerechnet, wo sie vorkommen, das spart Zeit.
+float D_(){return 5.;}
+float decke0(vec2 p){ return gn(p*vec2(1.7,1.3)+11.)+.30*gn(p*4.3); }
+// Hinten gehen Anfang und Ende schon im Rauschen ineinander über, vor jeder Kante. Die Wurzel hält den Kontrast.
+float deckeR(vec2 p){ float x=umlauf(p.x),w=.5*ss(.36,.5,abs(x)/PER); float v=float(0); for(int i=0;i<(w>0.?2:1);i++) v+=(i==0?1.-w:w)*decke0(vec2(x-float(i)*PER*sign(x),p.y)); return v/sqrt(1.-2.*w*(1.-w)); }
+float decke(vec2 p){ return .29+deckeR(p); }
+float brand0(vec2 p){ return gn(p*1.5+3.)+.5*gn(p*3.3+9.)+.30*(vn(p*10.)-.5); }
+float brand(vec2 p){ float x=umlauf(p.x),w=.5*ss(.36,.5,abs(x)/PER); float v=float(0); for(int i=0;i<(w>0.?2:1);i++) v+=(i==0?1.-w:w)*brand0(vec2(x-float(i)*PER*sign(x),p.y)); return v/sqrt(1.-2.*w*(1.-w)); }
+float korn_(vec2 p){ return vn(p*21.); }
+float kornR(vec2 p){ float x=umlauf(p.x),w=.5*ss(.36,.5,abs(x)/PER); float v=float(0); for(int i=0;i<(w>0.?2:1);i++) v+=(i==0?1.-w:w)*korn_(vec2(x-float(i)*PER*sign(x),p.y)); return v; }
+vec2 zug(vec2 p){ return vec2(vn(p*5.+3.),vn(p*5.+2.)); }
+vec2 zugR(vec2 p){ float x=umlauf(p.x),w=.5*ss(.36,.5,abs(x)/PER); vec2 v=vec2(0); for(int i=0;i<(w>0.?2:1);i++) v+=(i==0?1.-w:w)*zug(vec2(x-float(i)*PER*sign(x),p.y)); return v; }
+vec2 biegen(vec2 p){ return .055*vec2(gn(p*3.1),gn(p*3.1+7.7))+.020*(vec2(vn(p*15.),vn(p*15.+3.))-.5); }
+vec2 biegenR(vec2 p){ float x=umlauf(p.x),w=.5*ss(.36,.5,abs(x)/PER); vec2 v=vec2(0); for(int i=0;i<(w>0.?2:1);i++) v+=(i==0?1.-w:w)*biegen(vec2(x-float(i)*PER*sign(x),p.y)); return v; }
+float H(vec2 p){ float g=decke(p); return .0085*ss(-.03,.07,g)+.0045*g; }
+void M(vec2 p,float h,inout S s){ vec4 a,b; vec2 mr; float g=decke(p)+.06*(kornR(p)-.5),D=ss(-px,.012+px,g); vec2 q=p-Vt.xy/Vt.z*.007*D; float f=brand(q);
+  vec2 z=q+biegenR(q),zu=zugR(q); float br=.55+.9*zu.x,e=px*D_(); ZELL=floor(PER*D_()+.5); a=vor(z*D_(),.92,mr); 
+  float r1=1.-ss(.009*br,.026*br+e,a.x),r2=ss(.35,.6,vn(q*2.6+1.)); if(r2>0.){ ZELL=floor(PER*D_()*2.4+.5); b=vor(z*ZELL/PER+4.7,.95,mr); r2*=1.-ss(.008*br,.034*br+e*2.4,b.x); } float rauch=ss(.15,.0,a.x)*(.15+.6*vn(q*9.));
+  float lu=ss(-.34,.36,f+(uFx-.5)*1.15+.10*(h3(a.zw+2.).x-.5)); lu=max(lu,ss(.30,.02,g)); // am Rand reduziert die Glasur zuerst
+  // Lüster: aussen blauviolett angelaufen, innen blankes Kupfer
+  float saum=ss(.06,.42,lu)*ss(1.,.55,lu),korn=.6*vn(DR*q*31.)+.4*vn(DR*DR*q*67.); vec3 fi=duenn(max(Vt.z,.25),470.-185.*lu+90.*zu.y-45.-70.*(1.-Vt.z)); vec3 m=uC2*(.62+.45*korn)*mix(vec3(1),.45+1.1*fi,.35); fi=mix(vec3(lum(fi)),fi,.78); m=mix(m,fi*(.65+.45*korn),saum*.66);
+  vec3 gk=uC1*(.72+.55*vn(q*4.))*(.92+.16*h3(a.zw+5.).x); float me=ss(.05,.38,lu); vec3 k=mix(gk,m,me); k=mix(k,uC3,sat(max(max(r1,r2*.85),rauch*.8)));
+  float asche=vn(DR*p*44.)*.6+vn(p*130.)*.4; vec3 t=mix(uC3*.8,vec3(lum(uC3)+.07),asche*asche); s.c=mix(t,k,D); s.metall=me*D*(1.-max(r1,r2))*.9; s.rauh=mix(.85,mix(.4,.20+.16*korn,me),D); s.f0=.04; s.klar=D*mix(1.,.5,me); s.klarR=uRauh; s.huelle=.1; }` },
+
+
+  zopf: { naht: GLATT, takt: 'B_()', schatten: .045, code: /* glsl */ `
+float B_(){return mix(.66,.32,uFx);}
+// Eine rechte Masche: zwei schräge Schenkel, die sich zum V treffen. q = quer (-1..1), l = Reihe
+float masche(float q,float l){ float a=abs(q),m=fract(l-a*.75)*2.-1.,b=a*2.-1.; return sqrt(max(0.,1.-m*m*.96))*(1.-.75*b*b); }
+// Strang: d = quer, z = Höhe im Geflecht, l = Bogenlänge, damit die Maschen auch in den Kurven gleich groß bleiben
+void strang(float d,float z,float n,float l,float id,inout vec4 o){ if(d*d>=1.) return; float r=sqrt(1.-d*d),q=n>1.?abs(d)*2.-1.:d,h=z+r*.8+.52*masche(q,l)*(.35+.65*r); if(h>o.x) o=vec4(h,q,l,id); }
+// x = Höhe, y = quer in der Masche, z = Reihe, w = Kennung
+vec4 strick(vec2 p){ vec2 g=p/B_(); float i=floor(g.x),u=g.x-i-.5,l=g.y*10.5; vec4 o;
+  { float c=u*10.+.5,k=floor(c),q=(c-k)*2.-1.,e=l*1.15+.5*mod(k,2.)+.30*q*q,m=fract(e)*2.-1.; o=vec4(-1.+.55*sqrt(max(0.,1.-m*m))*(1.-.45*q*q),q,e,3.); }
+  float t=g.y*5.6; for(int k=0;k<3;k++){ float a=t+float(k)*2.0944,si=sin(a),co=cos(a),dc=.162*5.6*co; strang((u-.162*si)/(.112*sqrt(1.+dc*dc*.8)),.95*si*co,2.,8.*(g.y*1.41+.0735*si*co+dc*(u-.162*si)),float(k),o); }
+  float v=u-sign(u)*.5; t=g.y*9.; for(int k=0;k<2;k++){ float a=t+float(k)*PI,si=sin(a),co=cos(a),dc=.045*9.*co; strang((v-.045*si)/(.056*sqrt(1.+dc*dc)),.45*co-.40,1.,11.*(g.y*1.08+.0091*si*co+dc*(v-.045*si)),float(k)+5.,o); }
+  return o; }
+float H(vec2 p){ return strick(p).x*.066*B_()+.006*gn(p*1.8); }
+void M(vec2 p,float h,inout S s){ vec4 o=strick(p); float fern=sat(1.4-px*110.); float t=sat(o.x*.42+.42); vec2 g=p/B_();
+  // Gezwirntes Garn: Drall quer zum Schenkel, dazu einzelne Fasern
+  float a=fract(o.z-abs(o.y)*.75),dr=sin((a*2.4+abs(o.y)*2.6)*PI*2.),fa=vn(DR*p*vec2(420.,110.))*.55+vn(p*DR*vec2(420.,110.))*.45;
+  vec3 k=mix(uC1,uC2,ss(.35,1.,t)); k=mix(mix(uC3,uC1,.80),k,ss(.0,.55,t)); k*=1.+fern*(.09*dr+.34*(fa-.5)); k*=.93+.12*vn(p*9.); k*=mix(.62,1.,o.w==3.?1.:ss(.02,.45,masche(o.y,o.z)));
+  s.c=k*.88; s.rauh=uRauh; s.f0=.025; s.ao=mix(.62,1.,ss(.0,.6,t)); s.flor=.15; s.florC=uC2; s.huelle=.30; }` },
+
+  stickerei: { naht: GLATT, takt: '1./D_()', code: /* glsl */ `
+float D_(){return mix(1.5,3.4,uFx);}
+struct St{ float art,h,rand; vec2 ri; float ton,id; }; // art: 0 Grund, 1 Blatt, 2 Blütenblatt, 3 Knötchen
+// Chrysanthemen in drei Kränzen, die obere Blüte deckt die untere. Jede Hälfte eines Blattes hat ihre eigene Stichrichtung
+St stich(vec2 p){ float D=D_(); ZELL=floor(PER*D+.5); vec2 g=p*D,n=floor(g); St o=St(0.,0.,1.,vec2(1,0),0.,0.); float best=0.;
+  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 c=n+vec2(x,y); vec3 r=h3(rz(c)+11.); vec2 v=g-c-.5-(r.xy-.5)*.42; float l=length(v),R=.47+.14*r.z; if(l>R*1.62||best>10.+r.z) continue; float an=atan(v.y,v.x)+r.x*6.;
+    if(l<R*.15){ best=10.+r.z; o=St(3.,.055,1.,vec2(1,0),0.,r.y); continue; }
+    bool zu=false; for(int k=0;k<3;k++){ float K=float(k),m=k==0?9.:k==1?13.:16.,Rk=R*(k==0?.46:k==1?.74:1.); float a=an*m/6.283185+K*.37,i=floor(a),f=a-i-.5; float e=Rk*(1.-.75*f*f-1.6*f*f*f*f)-l; if(e<0.) continue;
+      float se=(.5-abs(f))*6.283185*l/m,b=min(se,e*.8); float w=(i+.5-K*.37)*6.283185/m-r.x*6.+(f>0.?-.42:.42); best=10.+r.z; o=St(2.,.030*(2.-K)*.6+.36*sqrt(max(b,0.)*.05),b,vec2(cos(w),sin(w)),l/Rk,r.y+i*.13+K*.31); zu=true; break; }
+    if(zu||best>r.z+1.) continue;
+    { float a=an*5./6.283185,i=floor(a),w=(i+.5)*6.283185/5.-r.x*6.; vec2 d=vec2(cos(w),sin(w)); float X=dot(v,d)/R,Y=dot(v,vec2(-d.y,d.x))/R+.35*(X-1.)*(X-1.)-.03; float B=.21*sqrt(sat((X-.6)*1.6))*sat((1.55-X)*1.7)-abs(Y); if(B>0.){ best=r.z+1.; float u=w+(Y>0.?.75:-.75); o=St(1.,.30*sqrt(B*R*.05),B*R,vec2(cos(u),sin(u)),X-.6,r.y+i*.2); } } }
+  return o; }
+float H(vec2 p){ St o=stich(p); return o.h*.55/D_()+(o.art>2.5?.010/D_()*abs(sin(p.x*D_()*70.)*sin(p.y*D_()*70.)):0.)+.012*gn(p*1.5); }
+void M(vec2 p,float h,inout S s){ St o=stich(p); float D=D_(),fern=sat(1.5-px*170.); vec2 q=vec2(-o.ri.y,o.ri.x); float a=dot(p,q),b=dot(p,o.ri); float fa=vn(vec2(a*260.,b*5.+o.id*40.))*.6+vn(vec2(a*110.,b*9.+o.id*9.))*.4;
+  vec3 k; if(o.art<.5){ k=uC1*(.75+.5*vn(p*vec2(12.,300.))*fern); s.rauh=uRauh+.08; }
+  else if(o.art<1.5) { k=uC1*uC3; k=vec3(sqrt(max(k.r,0.)),sqrt(max(k.g,0.)),sqrt(max(k.b,0.)))*vec3(.62,1.2,.75)+.004; k=max(mix(vec3(1),k/lum(k),1.7),vec3(.05)); k=mix(k,uC3/lum(uC3),.18+.3*fract(o.id*7.))*(.13+.14*o.ton); }
+  else if(o.art<2.5) k=mix(uC2*uC2*.45,mix(uC2,vec3(1),.10+.15*fract(o.id*3.)),ss(.30,1.05,o.ton+.25*(fa-.5)));
+  else k=uC3;
+  float go=o.art>.5&&o.art<2.5?1.-ss(.010+px*D*.3,.020+px*D,o.rand):o.art>2.5?1.:0.;
+  k*=1.+fern*.9*(fa-.5)*step(.5,o.art); k=mix(k,uC3*(.75+.4*sin((p.x+p.y)*420.)*fern),go);
+  s.c=k; s.metall=mix(.72,1.,go); s.rauh=uRauh; s.an=.92*(1.-go); s.ad=o.ri; s.flor=.08*(1.-go); s.florC=k; s.huelle=.25; }` },
+
+  geflecht: { naht: GLATT, takt: '2./D_()', schatten: .035, code: /* glsl */ `
+float D_(){return mix(4.,10.,uFx);}
+// Wiener Achteckgeflecht: Paare längs und quer, dazu zwei Schrägen. d = Lage quer in den vier Rohren (-1..1), Rückgabe = ihre Höhen
+vec4 rohre(vec2 p,out vec4 d){ vec2 g=p*D_(),n=floor(g+.5),e=g-n,a=abs(e),w=sin(e*PI/.19)*(1.-smoothstep(vec2(.13),vec2(.24),a)); float z=.62*(cos(g.x*2.*PI)-cos(g.y*2.*PI));
+  d=vec4((a-.095)/.078,(fract(vec2(g.x+g.y,g.x-g.y))-.5)*8.62); vec4 k=max(vec4(0),1.-d*d); return .75*vec4(sqrt(k.x),sqrt(k.y),sqrt(k.z),sqrt(k.w))+vec4(.6*sign(e.x)*w.y,-.6*sign(e.y)*w.x,z,-z)-9.*step(vec4(1),abs(d)); }
+float H(vec2 p){ vec4 d,r=rohre(p,d); return max(max(max(r.x,r.y),max(r.z,r.w)),-3.2)*.052/D_()+.006*gn(p*1.6); }
+void M(vec2 p,float h,inout S s){ vec4 d,r4=rohre(p,d); float z=max(max(r4.x,r4.y),max(r4.z,r4.w)),fern=sat(1.5-px*110.); ZELL=floor(PER*D_()+.5); vec2 g=p*D_(),n=floor(g+.5),v=sign(g-n)*.5;
+  // o = quer im Rohr, Länge, Kennung, Richtung des obersten Rohrs
+  vec4 o=z==r4.x?vec4(d.x,g.y,rz(n).x*2.+v.x,0.):z==r4.y?vec4(d.y,g.x*floor(ZELL*.17+.5)/(ZELL*.17),n.y*2.+v.y+300.,1.):z==r4.z?vec4(d.z,g.y*1.41,rz(vec2(floor(g.x+g.y),0)).x+600.,2.):vec4(d.w,g.y*1.41,rz(vec2(floor(g.x-g.y),0)).x+900.,3.);
+  if(z<-3.2){ vec2 t=p*150.; s.c=uC3*(.8+.35*fern*sin(t.x)*sin(t.y)); s.rauh=.9; s.f0=.02; s.ao=.6; }
+  else {
+  vec3 r=h3(vec2(o.z*2.,o.w)); float fa=vn(vec2(o.x*9.+r.x*50.,o.y*2.2))*.6+vn(vec2(o.x*22.+r.y*50.,o.y*4.))*.4,kn=exp(-pow(abs(fract(o.y*.17+r.z)-.5)*34.,2.));
+  vec3 k=mix(uC1,uC2,sat(.15+.6*r.x+.7*(fa-.5)*fern))*(.86+.24*r.y); k*=1.-.35*kn; k*=mix(.55,1.,ss(1.,.72,abs(o.x)));
+  s.c=k; s.rauh=.5; s.f0=.04; s.ao=mix(.45,1.,ss(-.8,.6,z)); s.klar=.85; s.klarR=uRauh+.06*fa; s.huelle=.12; } }` },
+
+  zellige: { naht: GLATT, takt: '1./F_()', schatten: .012, code: /* glsl */ `
+// Handgeschlagene Kacheln: jede in ihrem Feld etwas verdreht, verkantet und verschieden groß. So braucht es keine Nachbarn und bleibt billig.
+float F_(){return mix(5.5,15.,uFx);}
+// Rückgabe: Abstand zum Kachelrand (innen positiv), v = Lage auf der Kachel, z = Kachel
+float kachel(vec2 p,out vec2 v,out vec2 z){ ZELL=floor(PER*F_()+.5); vec2 g=p*F_(),n=floor(g); z=rz(n); vec3 r=h3(z+3.),u=h3(z+91.); v=g-n-.5-(r.xy-.5)*.045; v+=(r.z-.5)*.10*vec2(-v.y,v.x);
+  vec2 e=vec2(.482)-.030*u.xy+(u.yz-.5)*.055*v.yx-abs(v)-.011*abs(gn(v*7.+z*5.3))-.018*max(0.,gn(v.yx*3.3+z*3.1)); return .055-length(max(.055-e,0.))+max(min(e.x,e.y)-.055,0.); }
+vec2 kipp(vec2 z){ vec2 r=h3(z+17.).xy-.5; return r*(.22+.34*h3(z+29.).x); }
+float H(vec2 p){ vec2 v,z; float d=kachel(p,v,z); float o=.075+dot(v,kipp(z))+.040*gn(v*1.35+z*7.3)-.045*dot(v,v); return mix(.0,o-.05*(1.-ss(.0,.085,d)),ss(-.012,.016,d))/F_(); }
+void M(vec2 p,float h,inout S s){ vec2 v,z; float d=kachel(p,v,z),w=px*F_(); vec3 r=h3(z+41.),u=h3(z+67.);
+  // Jede Kachel kommt mit eigener Farbe aus dem Ofen, dazu läuft die Glasur in Wolken und sammelt sich in Mulden
+  float wo=.5+.5*fbm(v*1.7+z*4.7,3),t=sat(r.x*r.x*r.x*.95+.50*(wo-.5)); vec3 k=mix(uC1,uC2,t); k*=mix(.40,1.25,ss(.0,.85,r.y+.35*(wo-.4)))*(.92+.16*u.x); k=mix(k,k*k*1.8,.25+.45*u.y);
+  k*=.95+.08*vn(v*26.+z*3.); float rand=ss(.075,.0,d); k=mix(k,mix(k,uC2,.35),rand*.6);
+  // Abgeplatzte Kanten zeigen den Scherben
+  float ab=ss(.012+w,.004,d-.034*ss(.12,.55,gn(v*5.+z*9.1)+.35*(u.z-.5))); vec3 ton_=mix(uC3,vec3(.60,.42,.30),.62)*(.75+.4*vn(v*40.+z)); 
+  float fu=ss(.004+w*.7,-.004-w*.7,d),gl=(1.-ab)*(1.-fu);
+  s.c=mix(mix(k,ton_,ab),uC3*(.75+.5*vn(p*140.)),fu); s.rauh=mix(.9,.42,gl); s.f0=mix(.02,.045,gl); s.ao=mix(.55,1.,ss(-.03,.05,d)); s.klar=gl; s.klarR=uRauh; s.huelle=.12*gl; s.eigen=k*k*.10*gl*uKey;
+  s.glint=mix(k,vec3(1),.25)*gl*pow(sat(dot(normalize(vec3(-kipp(z)*1.6,1.)),normalize(Ht))),50.)*.55; }` },
+
+  goldmosaik: { naht: GLATT, takt: '1./F_()', schatten: .010, code: /* glsl */ `
+// Glassteinchen in geschwungenen Reihen. Die Reihen sind Höhenlinien eines Feldes aus Wellen, die ganzzahlig um den Körper laufen.
+float F_(){return mix(10.,24.,uFx);}
+// x = Feld, yz = seine Steigung
+vec3 fluss(vec2 p){ float k1=6.283185/PER*max(1.,floor(PER*1.15+.5)),k2=6.283185/PER*max(1.,floor(PER*.58+.5)); float a=k1*p.x+1.7*p.y+.6,b=k2*p.x-2.1*p.y+2.; float A=.55/k1,B=.42/k2;
+  return vec3(p.y+A*sin(a)+B*sin(b),A*k1*cos(a)+B*k2*cos(b),1.+A*1.7*cos(a)-B*2.1*cos(b)); }
+float fuge(vec2 c){ return .34*h3(rz(c)+7.).x; }
+// Rückgabe: Abstand zum Steinrand; v = Lage auf dem Stein, z = Stein. Von jedem Punkt geht es senkrecht zur Reihenmitte, darum stehen die Stoßfugen immer quer zur Reihe.
+float stein(vec2 p,out vec2 v,out vec2 z){ float F=F_(); ZELL=floor(PER*F+.5); vec3 f=fluss(p); float l=length(f.yz),y=f.x*F,j=floor(y),d=(y-j-.5)/l; vec2 q=p*F-d*f.yz/l; float x=q.x+h3(vec2(j,5.)).x,i=floor(x);
+  float a=i+fuge(vec2(i,j)),b=i+1.+fuge(vec2(i+1.,j)); if(x<a){ i-=1.; b=a; a=i+fuge(vec2(i,j)); } z=rz(vec2(i,j)); float c=l/max(abs(f.z),.35); v=vec2((x-.5*(a+b))*c,d); vec3 r=h3(z+3.); v+=(r.x-.5)*.10*vec2(-v.y,v.x);
+  vec2 e=vec2(.5*(b-a)*c,.5/l)-.040-.03*r.yz-abs(v); return .07-length(max(.07-e,0.))+max(min(e.x,e.y)-.07,0.); }
+vec2 kipp(vec2 z){ return (h3(z+17.).xy-.5)*.62; }
+float H(vec2 p){ vec2 v,z; float d=stein(p,v,z); return mix(0.,.20+dot(v,kipp(z))-.07*(1.-ss(.0,.12,d)),ss(-.02,.03,d))/F_(); }
+void M(vec2 p,float h,inout S s){ vec2 v,z; float d=stein(p,v,z),w=px*F_(); vec3 r=h3(z+41.),u=h3(z+67.);
+  float b=mod(z.y,13.),n=floor(z.y/13.); float art=b<8.?0.:b<9.?1.:b<11.?2.:b<12.?1.:0.; if(r.z>.95) art=art>.5?0.:1.;
+  float go=step(art,.5); vec3 k=go>.5?uC1*mix(vec3(.80,.68,.55),vec3(1.22,1.20,1.15),r.x):(art<1.5?uC2:uC3)*(.55+.9*r.x);
+  k*=.86+.28*vn(v*5.+z*3.3); float fu=ss(.012+w*.7,-.012-w*.7,d);
+  s.c=mix(k,mix(uC3,vec3(.16,.12,.09),.8)*(.7+.5*vn(p*150.)),fu); s.metall=go*(1.-fu); s.rauh=mix(mix(.35,.22,go),.95,fu); s.ao=mix(.5,1.,ss(-.05,.08,d)); s.klar=1.-fu; s.klarR=uRauh; s.eigen=k*mix(.12,.07,go)*(1.-fu)*uKey;
+  s.glint=k*go*(1.-fu)*pow(sat(dot(normalize(vec3(-kipp(z),1.)),normalize(Ht))),70.)*1.5; }` },
+
+  steppleder: { naht: GLATT, takt: '1./F_()', schatten: .030, code: /* glsl */ `
+// Weiches Leder, in hohen Rauten auf Watte gesteppt. Schräg verschiebt ein Umlauf beide Richtungen um gleich viele Rauten, darum geht es immer auf.
+float F_(){return mix(3.,7.,uFx);}
+// f = Lage in der Raute (0..1), z = Raute, dieselbe nach einem Umlauf
+vec2 raute(vec2 p,out vec2 z){ float N=floor(PER*F_()+.5); vec2 g=vec2(p.x+p.y*.74,p.y*.74-p.x)*F_(),n=floor(g); float b=n.x-n.y; if(PER<99.) b-=2.*N*floor((b+.25)/(2.*N)+.5); z=vec2(b,n.x+n.y); return g-n; }
+// Feine Narben: Rillen dort, wo das Rauschen durch null geht
+float narbe(vec2 q){ return ss(.0,.22,abs(gn(q*17.)))*ss(.0,.20,abs(gn(DR*q*25.+4.))); }
+// x = Abstand zur nächsten Naht, y = Lage entlang dieser Naht
+vec2 saum(vec2 f){ vec2 d=min(f,1.-f); return d.x<d.y?vec2(d.x,f.y):vec2(d.y,f.x); }
+// Garn: schmale runde Stiche, die an beiden Enden im Leder verschwinden
+float stich(vec2 n){ float l=(fract(n.y*8.)-.5)*2.; return sqrt(max(0.,1.-n.x*n.x/.00034))*ss(.86,.56,abs(l)); }
+float polster(vec2 f){ vec2 a=sin(f*PI); a=1.-(1.-a)*(1.-a); return a.x*a.y; }
+float H(vec2 p){ vec2 z,f=raute(p,z),n=saum(f); float zug=ss(.24,.02,n.x)*ss(.0,.05,n.x); // Zwischen den Stichen zieht der Faden kleine Falten ins Leder
+  return (.30*polster(f)+.020*zug*cos(n.y*50.27)+.020*zug*gn(vec2(n.y*9.,n.x*3.)+z*3.7)+.035*stich(n)+.0045*narbe(f+z*.37)*ss(.02,.10,n.x))/F_(); }
+void M(vec2 p,float h,inout S s){ vec2 z,f=raute(p,z),n=saum(f); vec3 r=h3(z+3.); float fern=sat(1.6-px*F_()*30.),na=narbe(f+z*.37),b=polster(f),w=px*F_()*1.5,st=stich(n),wo=fbm(f*1.4+z*2.9,3);
+  // Auf der Wölbung heller vom Anfassen, zur Naht hin bleibt die Beize stehen
+  vec3 k=mix(uC1,uC2,sat(.10+.42*b*b+.55*wo+.18*(r.x-.5))); k*=mix(1.,.80+.24*na,fern);
+  float ti=ss(.13,.02,n.x),ri=ss(.045+w,.010,n.x); k=mix(k,k*mix(uC3/max(lum(uC3),.001)*lum(uC1),vec3(1),.6)*.62,.75*ti); k=mix(k,uC3,.75*ri);
+  float ga=ss(.15,.5,st); k=mix(k,mix(uC2,vec3(1.,.93,.80),.18)*(.55+.42*st),ga);
+  // Steile Flanken würden streifend nur den hellen Raum spiegeln und staubig wirken: Dort trägt das Leder keine Politur
+  vec2 sn=sin(f*PI),A=1.-(1.-sn)*(1.-sn),d=.60*PI*(1.-sn)*cos(f*PI)*A.yx,st2=vec2(d.x-d.y,.74*(d.x+d.y))*uRelief; float fl=ss(.94,.55,dot(normalize(vec3(-st2,1.)),Vt)),mt=max(max(ti,ga),fl);
+  k=mix(k,k*mix(uC3/max(lum(uC3),.001)*lum(uC1),vec3(1),.6)*.7,.6*fl*(1.-ga));
+  s.c=k; s.rauh=mix(.55,1.,mt); s.f0=.04*(1.-mt); s.ao=mix(1.,.45,ri*(1.-ga)); s.klar=.75*(1.-mt); s.klarGlatt=.25; s.klarR=uRauh+.08*(1.-na); s.huelle=.12; }` },
+
+  weidenkorb: { naht: GLATT, takt: '2./F_()', schatten: .012, code: /* glsl */ `
+// Runde Ruten laufen waagerecht um senkrechte Staken, jede Reihe um eine Stake versetzt. Die Ruten sind dicker als ihr Abstand, darum bleibt nirgends ein Loch.
+float F_(){return mix(12.,26.,uFx);}
+const float RE=3.7; // Reihen je Stakenabstand
+struct Ru{ float h,a,l; vec2 z; float stake,frei; }; // Höhe, Lage quer (-1..1), längs (-.5..5), Bogen, 1 = Stake, Höhe über dem Nachbarn darunter
+Ru rute(vec2 p){ ZELL=floor(PER*F_()*.5+.5); float k1=6.283185/PER*max(1.,floor(PER*.6+.5)); vec2 g=p*F_(); g.y=g.y*RE+.16*sin(k1*p.x+p.y*1.3)+.10*sin(k1*2.*p.x-p.y*2.1);
+  Ru o; o.h=-9.; float zwei=-9.,j0=floor(g.y),r=g.y-j0<.5?-1.:1.;
+  for(int i=0;i<2;i++){ float j=j0+float(i)*r,t=(g.x+mod(j,2.))*.5,k=floor(t+.5),l=t-k; vec2 z=rz(vec2(k,j)); vec3 u=h3(z+3.); float b=cos(6.283185*l);
+    float a=(g.y-j-.5-(u.x-.5)*.16*(b*.5+.5)-(u.y-.5)*.22*l)/(.60+.07*u.z*(b*.5+.5)); float h=.34*b+.36*sqrt(max(0.,1.-a*a))-3.*step(1.,abs(a)); if(h>o.h){ zwei=o.h; o.h=h; o.a=a; o.l=l; o.z=z; o.stake=0.; } else zwei=max(zwei,h); }
+  float n=floor(g.x+.5),x=(g.x-n)/.21,h=.30*sqrt(max(0.,1.-x*x))-.10-3.*step(1.,abs(x)); if(h>o.h){ zwei=o.h; o.h=h; o.a=x; o.l=g.y*.2; o.z=vec2(n-2.*ZELL*floor((n+.5)/(2.*ZELL)+.5),7000.); o.stake=1.; } else zwei=max(zwei,h);
+  o.frei=o.h-zwei; return o; }
+// Feine Längsfasern; sie blenden aus, bevor sie kleiner als ein Bildpunkt werden
+float faser(Ru o,vec2 r){ vec2 q=vec2(o.a*11.+r.x*40.,o.l*4.+r.y*40.); return vn(q)*.6+vn(q*vec2(2.3,1.7)+9.)*.4; }
+float H(vec2 p){ Ru o=rute(p); return (max(o.h,-.35)*.50+.020*faser(o,h3(o.z+19.).xy)*sat(1.4-px*F_()*40.))/F_(); }
+void M(vec2 p,float h,inout S s){ Ru o=rute(p); vec3 r=h3(o.z+19.),re=h3(vec2(5.,o.z.y)+31.); float fern=sat(1.6-px*F_()*32.),fa=faser(o,r.xy),wo=vn(vec2(o.l*3.+r.z*30.,o.a*.8+r.x*9.)),a2=o.a*o.a;
+  vec3 k=mix(uC1,uC2,sat(.0+.55*re.x+.35*r.x+.40*(wo-.5))); k=mix(k,mix(uC1,uC3,.45),.75*ss(.72,1.,re.y+.25*(r.z-.5)));
+  // Einzelne dunkle Faserrillen, dazwischen helle Stränge
+  k*=mix(1.,mix(.62,1.12,ss(.22,.52,fa)),fern);
+  // Rundung und Kontaktschatten im dunkleren Ton derselben Farbe, nie Schwarz. Dicht am Nachbarn und vor dem Abtauchen wird es am dunkelsten.
+  float w=px*F_(),tau=o.stake>.5?0.:ss(.24,.40,abs(o.l)),ko=ss(.17+w,.0,o.frei),ti=max(max(ss(.42,1.,a2),.85*tau),ko); if(o.stake>.5) ti=max(ti,.40);
+  k=mix(k,k*mix(uC3/max(lum(uC3),.001)*lum(uC1),vec3(1),.5)*.85,.65*a2); k=mix(k,uC3*.75,.88*ti);
+  // Wo man streifend auf die Rundung schaut, würde sie nur den hellen Raum spiegeln und grau wirken
+  vec2 st=o.stake>.5?vec2(-.71*o.a/sqrt(max(.1,1.-a2)),0.):vec2(-.53*sin(6.283185*o.l),-1.11*o.a/sqrt(max(.1,1.-a2))); float gr=ss(.86,.42,dot(normalize(vec3(-st*uRelief,1.)),Vt));
+  s.c=k; s.rauh=mix(.5,1.,max(ti,gr)); s.f0=.04*(1.-ti); s.ao=mix(1.,.5,ti); s.klar=.5*(1.-ti)*(1.-gr); s.klarR=uRauh+.10*fa; s.huelle=.06; s.eigen=k*.04*uKey; }` },
+
+  nussmaser: { naht: GLATT, takt: '1./D_()', code: /* glsl */ `
+float U_(){ return PER>99.?3.8:PER; }
+// Rauschen, das nach einem Umlauf von selbst wiederkehrt: hinten muss nichts überblendet werden. f = Dichte quer und längs
+float ru(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f.y),i=floor(g),w=g-i,u=w*w*w*(w*(w*6.-15.)+10.); float a=mod(i.x,k),b=mod(i.x+1.,k);
+  #define E(x,o) dot(h3(vec2(x,i.y+o.y)).xy*2.-1.,w-o)
+  return 1.4*mix(mix(E(a,vec2(0)),E(b,vec2(1,0)),u.x),mix(E(a,vec2(0,1)),E(b,vec2(1,1)),u.x),u.y); }
+float rw(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f.y),i=floor(g),w=g-i; w=w*w*(3.-2.*w); float a=mod(i.x,k),b=mod(i.x+1.,k); return mix(mix(h3(vec2(a,i.y)).x,h3(vec2(b,i.y)).x,w.x),mix(h3(vec2(a,i.y+1.)).x,h3(vec2(b,i.y+1.)).x,w.x),w.y); }
+float D_(){return mix(2.4,5.2,uFx);}
+// Jahresringe fließen um schlafende Knospen. x = Lage im Ring, y = Nähe zum nächsten Auge
+vec2 fluss(vec2 p){ p+=vec2(.050*ru(p,vec2(3.,2.6)),.050*ru(p+7.,vec2(3.,2.6)))+.012*ru(p,vec2(11.));
+  float w=.66*ly(p.y)+.52*ru(p+2.,vec2(1.2,.8))+.17*ru(p,vec2(3.4,2.4)),nah=0.; ZELL=floor(PER*D_()+.5); vec2 g=p*D_(),n=floor(g);
+  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 c=n+vec2(x,y); vec3 r=h3(rz(c)+31.); vec2 v=g-c-.5-(r.xy-.5)*.8; float a=r.z*6.28; v=mat2(cos(a),sin(a),-sin(a),cos(a))*v; v.x*=1.3+.5*r.x;
+    float d=dot(v,v),s=step(.38,r.z)*(.4+.6*r.x); w+=s*.32*exp(-d*9.)*(1.-ss(.6,1.2,d)); nah=max(nah,s*exp(-d*45.)); }
+  return vec2(w,nah); }
+float H(vec2 p){ return .0035*gn(p*1.7)+.00025*rw(p,vec2(60.,40.)); }
+void M(vec2 p,float h,inout S s){ vec2 q=p-Vt.xy/Vt.z*.004,w=fluss(q); float y=w.x*27.,f=fract(y),j=floor(y),e=sat(px*110.); vec3 r=h3(vec2(j,5.));
+  float spaet=ss(.30,.92,f)*ss(1.,.95-.1*e,f)*(.30+.70*r.x)*(1.-.5*e); // zur Ringgrenze hin dunkler, dann hart zurück
+  // Fasern laufen mit den Ringen, Poren sind kurze dunkle Striche darin
+  float nah=1.4-px*150.,zug=mix(.5,vn(vec2(w.x*230.,(q.x+q.y)*6.))*.5+vn(vec2(w.x*560.,(q.x-q.y)*11.))*.5,sat(nah)),po=ss(.74,.90,vn(vec2(w.x*330.+40.,(q.x-q.y)*17.)))*sat(nah),wo=ru(q+5.,vec2(2.,1.6)),wolke=.5+.85*wo;
+  vec3 k=mix(uC1,uC2,sat(wolke*.95-.08+.5*(r.y-.5)+.9*(zug-.5))); k=mix(k,uC3,sat(spaet*.88)); k=mix(k,uC3,.35*ss(.5,.0,wolke)); k=mix(k,uC3*.7,.85*ss(.25,.85,w.y)); k=mix(k,uC3*.7,po*.60);
+  // Wo die Faser aus der Fläche steigt, schimmert sie seidig
+  vec2 hx=Ht.xy/max(Ht.z,.35); float a=dot(hx,vec2(.5,.9))*.9+1.1*ru(q+8.,vec2(4.,3.4))-.6*wo,gl=exp(-a*a*3.);
+  s.c=k*(.86+.22*gl); s.eigen=mix(k,uC2,.3)*k*gl*(.4+.9*zug)*uKey*.75; s.rauh=uRauh+.12*zug; s.klar=.7; s.klarR=uRauh*.8; s.huelle=.12; }` },
+
+  riegel: { naht: GLATT, code: /* glsl */ `
+float U_(){ return PER>99.?3.8:PER; }
+// Rauschen, das nach einem Umlauf von selbst wiederkehrt: hinten muss nichts überblendet werden. f = Dichte quer und längs
+float ru(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f.y),i=floor(g),w=g-i,u=w*w*w*(w*(w*6.-15.)+10.); float a=mod(i.x,k),b=mod(i.x+1.,k);
+  #define E(x,o) dot(h3(vec2(x,i.y+o.y)).xy*2.-1.,w-o)
+  return 1.4*mix(mix(E(a,vec2(0)),E(b,vec2(1,0)),u.x),mix(E(a,vec2(0,1)),E(b,vec2(1,1)),u.x),u.y); }
+float rw(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f.y),i=floor(g),w=g-i; w=w*w*(3.-2.*w); float a=mod(i.x,k),b=mod(i.x+1.,k); return mix(mix(h3(vec2(a,i.y)).x,h3(vec2(b,i.y)).x,w.x),mix(h3(vec2(a,i.y+1.)).x,h3(vec2(b,i.y+1.)).x,w.x),w.y); }
+// Wellige Fasern: x = Neigung der Faser aus der Fläche, y = Lage in der Welle
+vec2 welle(vec2 p){ float t=p.y*mix(7.,19.,uFx)+1.6*ru(p,vec2(1.8,1.3))+1.0*ru(p+4.,vec2(5.,3.2))+.22*ru(p,vec2(13.,5.)); float a=.60+1.0*ru(p+9.,vec2(4.,5.)); return vec2(sin(t*2.*PI)*clamp(a,.12,1.),t); }
+float H(vec2 p){ return .003*gn(p*1.5); }
+void M(vec2 p,float h,inout S s){ vec2 q=p-Vt.xy/Vt.z*.008,w=welle(q); vec2 hx=Ht.xy/max(Ht.z,.35);
+  float R=U_()/(2.*PI),a=q.x/R; float d=length(R*vec2(sin(a)-.7,cos(a)+.5)+vec2(.05*ly(q.y),.10*ly(q.y)))+.02*ru(q,vec2(1.5,.6))+.0025*w.x,f=fract(d*30.);
+  float ring=ss(.45,.95,f)*ss(1.,.95-px*20.,f); float fa=rw(q+vec2(.002*w.x,0),vec2(150.,5.))*.6+rw(q,vec2(60.,2.5))*.4;
+  float k=1.15*hx.y/(.45+abs(hx.y))+hx.x*.25+w.x*1.15+.30*ru(q+3.,vec2(2.,1.)),gl=exp(-k*k*1.7);
+  vec3 c=mix(uC1,uC3,sat(.30*ring+.55*(fa-.5)+.30*ru(q+1.,vec2(1.3,.7)))); c*=.74+.42*fa; s.c=mix(c*c*1.1+c*.12,c,sat(.35+.8*gl)); s.eigen=mix(c,uC2,.45)*gl*(.30+.6*fa)*uKey*.72;
+  s.rauh=.5; s.an=.4; s.ad=vec2(0,1); s.klar=1.; s.klarR=uRauh; s.huelle=.15; }` },
+
+  eiche: { naht: GLATT, code: /* glsl */ `
+float U_(){ return PER>99.?3.8:PER; }
+// Rauschen, das nach einem Umlauf von selbst wiederkehrt: hinten muss nichts überblendet werden. f = Dichte quer und längs
+float ru(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f.y),i=floor(g),w=g-i,u=w*w*w*(w*(w*6.-15.)+10.); float a=mod(i.x,k),b=mod(i.x+1.,k);
+  #define E(x,o) dot(h3(vec2(x,i.y+o.y)).xy*2.-1.,w-o)
+  return 1.4*mix(mix(E(a,vec2(0)),E(b,vec2(1,0)),u.x),mix(E(a,vec2(0,1)),E(b,vec2(1,1)),u.x),u.y); }
+float rw(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f.y),i=floor(g),w=g-i; w=w*w*(3.-2.*w); float a=mod(i.x,k),b=mod(i.x+1.,k); return mix(mix(h3(vec2(a,i.y)).x,h3(vec2(b,i.y)).x,w.x),mix(h3(vec2(a,i.y+1.)).x,h3(vec2(b,i.y+1.)).x,w.x),w.y); }
+// H läuft dreimal je Pixel: Verzerrung und Treffer des ersten Laufs merken, M nimmt sie wieder
+int gI=0; float gW,gPo; vec2 gV;
+// Wie gedrechselt: Der Körper steckt schräg neben dem Mark im Stamm, darum vorn und hinten Fladern und seitlich stehende Ringe
+// x = Abstand zum Mark, y = wie stehend der Ring angeschnitten ist
+vec2 stamm(vec2 p){ float R=U_()/(2.*PI),y=ly(p.y),a=p.x/R+.24*sin(y*2.6+.9)+.07*sin(y*6.1); if(gI==0) gW=.052*ru(p,vec2(2.4,1.1))+.006*ru(p,vec2(7.,2.)); vec2 v=vec2(sin(a),cos(a))*R+vec2(.12*sin(y*1.3+.4)-.05,2.4*R+.13*y); float l=length(v)+gW; l+=.0055*sin(l*61.)+.0035*sin(l*137.+1.); // magere und fette Jahre
+  return vec2(l,abs(v.x*cos(a)-v.y*sin(a))/max(l,.02)); }
+float ringe(){return mix(24.,74.,uFx);}
+float pore(vec2 p,float f){ float frueh=ss(.0,.06,f)*ss(.55,.25,f); float n=rw(p,vec2(330.,17.)); return ss(.80-.40*frueh,1.05-.32*frueh,n)*(.35+.65*frueh)*sat(1.6-px*130.); }
+float H(vec2 p){ vec2 v=stamm(p); float f=fract(v.x*ringe()),po=pore(p,f); if(gI==0){ gV=v; gPo=po; } gI++; return .0012*ss(.2,.8,f)*ss(1.,.93,f)-.0017*po+.0010*rw(p,vec2(170.,4.))*sat(1.4-px*100.)+.003*gn(p*1.6); }
+void M(vec2 p,float h,inout S s){ gI=0; vec2 v=gV; float y=v.x*ringe(),f=fract(y); vec3 r=h3(vec2(floor(y),3.)); float po=gPo,fa=rw(p,vec2(170.,4.))*.6+rw(p+2.,vec2(45.,1.6))*.4;
+  float frueh=ss(1.-px*ringe()*1.5-.03,1.,f)+ss(.50,.05,f);
+  vec3 k=mix(uC1,uC2,sat(.35+.5*(r.x-.5)+.9*(fa-.5)*1.5+.4*ru(p,vec2(1.4,.8)))); k=mix(k,uC3,sat(frueh)*(.42+.3*r.y)); 
+  // Markstrahlen: glänzende Spiegel, nur wo die Ringe stehend angeschnitten sind
+  vec2 u=p+vec2(0,.05*ru(p,vec2(5.,3.))); float sp=ss(.16,.36,ru(u,vec2(11.,52.))+.10*(fa-.5))*ss(.50,.92,v.y)*sat(1.5-px*70.); k=mix(k,uC2*1.10,sp*.45); po*=1.-.7*sp;
+  k*=.86+.28*fa; k=mix(k,uC3*.50,po*.72); s.c=k; s.rauh=mix(uRauh,uRauh*.6,sp); s.f0=.035; s.an=.3; s.ad=vec2(0,1); s.ao=1.-.6*po; s.huelle=.12; }` },
+
+  yakisugi: { naht: GLATT, takt: '1./D_()', code: /* glsl */ `
+float U_(){ return PER>99.?3.8:PER; }
+// Rauschen, das nach einem Umlauf von selbst wiederkehrt: hinten muss nichts überblendet werden. f = Dichte quer und längs
+float ru(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f.y),i=floor(g),w=g-i,u=w*w*w*(w*(w*6.-15.)+10.); float a=mod(i.x,k),b=mod(i.x+1.,k);
+  #define E(x,o) dot(h3(vec2(x,i.y+o.y)).xy*2.-1.,w-o)
+  return 1.4*mix(mix(E(a,vec2(0)),E(b,vec2(1,0)),u.x),mix(E(a,vec2(0,1)),E(b,vec2(1,1)),u.x),u.y); }
+float rw(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f.y),i=floor(g),w=g-i; w=w*w*(3.-2.*w); float a=mod(i.x,k),b=mod(i.x+1.,k); return mix(mix(h3(vec2(a,i.y)).x,h3(vec2(b,i.y)).x,w.x),mix(h3(vec2(a,i.y+1.)).x,h3(vec2(b,i.y+1.)).x,w.x),w.y); }
+float D_(){return mix(5.,12.5,uFx);}
+// H läuft dreimal je Pixel: Verzerrung und Treffer des ersten Laufs merken, M nimmt sie wieder
+int gI=0; vec3 gW; vec4 gK; float gG;
+// Verkohlte Schuppen: Risse längs der Faser, dazwischen quer gesprungen. x = Abstand zum Riss, yz = Kennung, w = Lage quer
+vec4 kohle(vec2 p){ ZELL=floor(PER*D_()+.5); if(gI==0) gW=vec3(.75*ru(p,vec2(3.,1.7))+.12*ru(p,vec2(13.,8.)),.10*ru(p+5.,vec2(13.,5.))+.045*ru(p,vec2(34.,16.)),.018*ru(p,vec2(4.,1.2))); float x=p.x*D_()+gW.x,i=floor(x),f=x-i; float c=rz(vec2(i,0)).x;
+  float y=p.y*D_()*.92+h3(vec2(c,8.)).x*9.+gW.y+(f-.5)*.5*(h3(vec2(c,2.)).y-.5),j=floor(y),g=y-j;
+  float o=(h3(vec2(c,j)).x-.5)*.62,o1=1.+(h3(vec2(c,j+1.)).x-.5)*.62,u=g-o,b=o1-g; float n=j; if(u<0.){ b=-u; n=j-1.; u=g+1.-(h3(vec2(c,n)).x-.5)*.62; } else if(b<0.){ u=-b; n=j+1.; b=2.+(h3(vec2(c,n+1.)).x-.5)*.62-g; }
+  float ex=min(f,1.-f),ey=min(u,b)*(1.1+1.6*h3(vec2(c,n)).z); return vec4(max(ex*ey,0.)/sqrt(ex*ex+ey*ey+1e-5),c,n,f); }
+// Stehengebliebene Jahresringe: feine Grate längs über die Schuppen
+float grat(vec2 p){ return rw(p+vec2(gW.z,0),vec2(46.,1.8)); }
+float H(vec2 p){ vec4 k=kohle(p); float e=k.x,r=h3(k.yz+3.).z,g=grat(p); if(gI==0){ gK=k; gG=g; } gI++; return (.030*(1.-exp(-e*9.))+.007*r)*6./D_()+.0050*g*ss(.02,.15,e)+.0011*rw(p,vec2(80.,7.))*sat(1.4-px*60.); }
+void M(vec2 p,float h,inout S s){ gI=0; vec4 k=gK; vec3 r=h3(k.yz+3.); float e=k.x,fa=rw(p,vec2(80.,7.))*.55+rw(p,vec2(190.,14.))*.45;
+  float glut=ss(-.25,.25,ru(p+4.,vec2(3.,2.4))),gr=ss(.09+.05*glut,.03,e),g=gG; vec3 c=uC1*(.10+.45*fa+.35*g)*(.6+.6*r.x); c=mix(c,mix(uC1*.35,uC3*(.35+.9*fa),.15+.85*glut),gr); c*=mix(.25,1.,ss(.005,.05,e)); // tief im Riss ist es wieder schwarz 
+  s.c=c; s.rauh=mix(uRauh+.28*(1.-fa)+.06*r.z,.9,gr); s.f0=mix(.04+.11*fa*g,.02,gr); s.an=.55*(1.-gr); s.ad=normalize(vec2(.35*(r.y-.5),1.)); s.ao=mix(1.,.30,ss(.12,.0,e));
+  s.flor=.07*(1.-gr)*(.4+.8*fa); s.florC=uC2; }` },
+
+  wuerfelholz: { naht: GLATT, takt: '1./D_()', code: /* glsl */ `
+float U_(){ return PER>99.?3.8:PER; }
+// Rauschen, das nach einem Umlauf von selbst wiederkehrt: hinten muss nichts überblendet werden. f = Dichte quer und längs
+float ru(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f.y),i=floor(g),w=g-i,u=w*w*w*(w*(w*6.-15.)+10.); float a=mod(i.x,k),b=mod(i.x+1.,k);
+  #define E(x,o) dot(h3(vec2(x,i.y+o.y)).xy*2.-1.,w-o)
+  return 1.4*mix(mix(E(a,vec2(0)),E(b,vec2(1,0)),u.x),mix(E(a,vec2(0,1)),E(b,vec2(1,1)),u.x),u.y); }
+float rw(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f.y),i=floor(g),w=g-i; w=w*w*(3.-2.*w); float a=mod(i.x,k),b=mod(i.x+1.,k); return mix(mix(h3(vec2(a,i.y)).x,h3(vec2(b,i.y)).x,w.x),mix(h3(vec2(a,i.y+1.)).x,h3(vec2(b,i.y+1.)).x,w.x),w.y); }
+float D_(){return mix(2.6,6.,uFx);}
+// Drei Rauten ergeben einen Würfel. xy = Lage in der Raute (0..1), zw = Kennung; ri = Faserrichtung, o = Lage im Würfel
+vec4 raute(vec2 p,out float art,out vec2 ri,out vec2 o){ ZELL=floor(PER*D_()+.5); vec2 g=p*D_(),m=vec2(1.,1.7320508),a=floor(g/m+.5),b=floor(g/m)+.5,u=g-a*m,v=g-b*m; bool k=dot(u,u)<dot(v,v); vec2 c=k?a:b; o=k?u:v;
+  vec2 e0=vec2(.8660254,.5),e1=vec2(-.8660254,.5),e2=vec2(0,-1),x,y; vec3 d=vec3(dot(o,e0),dot(o,e1),dot(o,e2));
+  if(d.z<=d.x&&d.z<=d.y){ art=0.; x=e0; y=e1; } else if(d.x<=d.y){ art=1.; x=e2; y=e1; } else { art=2.; x=e2; y=e0; }
+  ri=x; vec2 l=vec2(o.x*y.y-o.y*y.x,x.x*o.y-x.y*o.x)/(x.x*y.y-x.y*y.x)*1.7320508; return vec4(l,rz(vec2(floor(c.x),0)).x,c.y*2.); }
+float H(vec2 p){ return .003*gn(p*1.6); }
+void M(vec2 p,float h,inout S s){ float art; vec2 ri,o; vec4 k=raute(p,art,ri,o); vec2 id=vec2(k.z*3.+art,k.w); vec3 r=h3(id+11.),r2=h3(id+71.);
+  float e=min(min(k.x,k.y),min(1.-k.x,1.-k.y))*.5/D_(),fuge=ss(.0034+px,.0016-px*.4,e),w=(r.x-.5)*.5; ri=mat2(cos(w),sin(w),-sin(w),cos(w))*ri;
+  // Jedes Stück stammt aus einer anderen Stelle im Brett: Ringe leicht gebogen, Lage zufällig
+  vec2 q=vec2(dot(o,vec2(-ri.y,ri.x)),dot(o,ri))/D_()+r2.xy*vec2(7.,5.); q.x+=.010*gn(q*vec2(9.,5.)); vec2 z=vec2((q.x-r2.x*7.)+(r.y-.5)*.34,(q.y-r2.y*5.+(r.z-.5)*.2)*.30+.05);
+  float y=length(z)*mix(105.,72.,art*.5)+r2.z*9.,f=fract(y),en=sat(1.4-px*85.),ring=ss(.15,.92,f)*ss(1.,.94-px*30.,f)*en;
+  float fa=vn(q*vec2(210.,9.))*.6+vn(q*vec2(90.,4.))*.4,po=ss(.80,.93,vn(q*vec2(150.,11.)+40.))*art*.5*en;
+  vec3 c=art<.5?uC1:art<1.5?uC2:uC3*1.25; c*=(.80+.40*r2.y)*(.82+.36*fa); c=mix(c,c*c*.9+c*.22,ring*mix(.55,.85,art*.5)); c*=1.-.55*po;
+  float a=dot(Ht.xy,ri)/max(Ht.z,.35)*1.7+(r2.z-.5)*1.5+.25*gn(q*vec2(14.,5.)),gl=exp(-a*a*2.4);
+  c*=.72+.45*gl; s.eigen=c*gl*(.25+.55*fa)*uKey*.55*(1.-fuge); s.c=mix(c,uC3*.18,fuge*.92); s.rauh=.5; s.an=.4; s.ad=ri; s.klar=1.; s.klarR=uRauh; }` },
+
+  gummi: { naht: GLATT, code: /* glsl */ `
+// Rauschen, das genau in den Umfang passt: f = Dichte waagerecht und senkrecht, o = Kennung. Hinten läuft es ungestört weiter
+float gp(vec2 p,vec2 f,float o){ float z=max(1.,floor(PER*f.x+.5)); vec2 g=vec2(p.x*z/PER,p.y*f.y),i=floor(g),r=g-i,u=r*r*r*(r*(r*6.-15.)+10.); float x=i.x-z*floor((i.x+.25)/z+.5),y=i.x+1.; y-=z*floor((y+.25)/z+.5);
+  return 1.4*mix(mix(dot(h3(vec2(x,i.y)+o).xy*2.-1.,r),dot(h3(vec2(y,i.y)+o).xy*2.-1.,r-vec2(1,0)),u.x),mix(dot(h3(vec2(x,i.y+1.)+o).xy*2.-1.,r-vec2(0,1)),dot(h3(vec2(y,i.y+1.)+o).xy*2.-1.,r-1.),u.x),u.y); }
+float haut(vec2 p){ return gp(p,vec2(2.4,2.),0.)+.40*gp(p,vec2(5.3,4.3),40.)+.07*gp(p,vec2(15.,13.),41.); }
+// Zuckerkristalle: kleine gekippte Quader. x = Höhe, y = Kennung, zw = Neigung der Deckfläche
+vec4 zucker(vec2 p){ vec4 b=vec4(0); if(uFx<.005) return b; float f=64.; ZELL=floor(PER*f+.5); vec2 g=vec2(p.x*ZELL/PER,p.y*f),n=floor(g); float d=uFx*1.05*(1.+.7*(1.-uFx)*gp(p,vec2(4.,4.),70.));
+  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 c=n+vec2(x,y); vec3 r=h3(rz(c)); if(r.z>d) continue; vec3 q=h3(rz(c)+91.); float a=q.x*6.3; vec2 v=g-c-.5-(r.xy-.5)*.8; v=mat2(cos(a),-sin(a),sin(a),cos(a))*v; vec2 w=vec2(.34+.34*q.y*r.x,.30+.26*q.z),k=w-abs(v); float e=min(k.x,k.y); if(e<=0.) continue;
+    vec2 t=(q.yz-.5)*1.1; float hh=min(e*2.6,.34+.3*r.x+dot(v,t)); if(hh>b.x) b=vec4(hh,r.x+q.y*7.,t); }
+  return b; }
+float H(vec2 p){ return .026*haut(p)+zucker(p).x*.0062; }
+void M(vec2 p,float h,inout S s){ vec4 z=zucker(p); vec2 v=Vt.xy/max(Vt.z,.3); float w=haut(p),in_=gp(p-v*.10,vec2(1.7,1.5),20.)+.5*gp(p-v*.16,vec2(3.9,3.1),30.);
+  // Dicke, durch die das Licht muss: am Umriss und in Mulden dünn, in der Mitte und unter Wellen dick
+  float d=max(0.,.04+.72*Vt.z+.62*w+.42*in_);
+  vec3 k=mix(uC2,uC1,ss(-.14,.62,d)); k=mix(k,uC3,.85*ss(.60,1.25,d));
+  // Licht tritt vorn ein, streut im Gelee und tritt gegenüber weich wieder aus
+  float aus_=ss(1.,.0,Lt.z),rand=1.-Vt.z; float licht=.62+1.05*aus_*(.45+.55*sat(1.-d))+.18*rand*rand+.38*sat(1.-d);
+  // winzige Luftblasen in zwei Tiefen: dunkler Saum, Lichtpunkt auf der abgewandten Seite
+  float bl=0.,sm=0.; for(int i=0;i<2;i++){ float f=i==0?10.:17.; ZELL=floor(PER*f+.5); vec2 q=p-v*(i==0?.03:.075)+vec2(0,float(i)*3.3); q=vec2(q.x*ZELL/PER,q.y*f); vec2 n=floor(q); vec3 a=h3(rz(n)+50.+float(i)*9.); float R=.055+.08*a.z; vec2 e=(q-n-.5-(a.xy-.5)*.7)/R; float l=length(e),da=step(.70,fract(a.z*7.7+a.x)),x=px*f/R; sm+=da*ss(1.+x,1.,l)*ss(.45,.95,l); bl+=da*ss(.55+x,.1,length(e+normalize(Lt.xy+1e-3)*.42)); }
+  float nah=ss(.3,.6,Vt.z); licht*=1.-.35*min(sm,1.)*nah;
+  s.eigen=k*licht*(.25+.75*uKey)*.62+mix(uC2,vec3(1),.35)*bl*.45*nah*licht;
+  s.c=k*.36; s.huelle=.7; s.rauh=.55; s.f0=.03*ss(.10,.60,Vt.z); s.klar=.55*ss(.10,.60,Vt.z); s.klarR=.04+uRauh*.75; s.klarGlatt=0.;
+  if(z.x>0.){ float r=fract(z.y),a=dot(normalize(vec3(-z.zw*1.3,1.)),Ht),gl=pow(sat(a),40.); s.c=mix(s.c,mix(uC2,vec3(1),.60),.26+.34*r); s.eigen*=.88; s.glint=vec3(1)*(gl*2.4+.9*step(.90,r)); s.klar=.6; s.klarR=.12; s.rauh=.35; s.ao=.8+.2*z.x; } }` },
+
+  knitter: { naht: GLATT, code: /* glsl */ `
+// Rauschen, das genau in den Umfang passt: f = Dichte waagerecht und senkrecht, o = Kennung. Hinten läuft es ungestört weiter
+float gp(vec2 p,vec2 f,float o){ float z=max(1.,floor(PER*f.x+.5)); vec2 g=vec2(p.x*z/PER,p.y*f.y),i=floor(g),r=g-i,u=r*r*r*(r*(r*6.-15.)+10.); float x=i.x-z*floor((i.x+.25)/z+.5),y=i.x+1.; y-=z*floor((y+.25)/z+.5);
+  return 1.4*mix(mix(dot(h3(vec2(x,i.y)+o).xy*2.-1.,r),dot(h3(vec2(y,i.y)+o).xy*2.-1.,r-vec2(1,0)),u.x),mix(dot(h3(vec2(x,i.y+1.)+o).xy*2.-1.,r-vec2(0,1)),dot(h3(vec2(y,i.y+1.)+o).xy*2.-1.,r-1.),u.x),u.y); }
+// Netz aus Dreiecken mit zufälligen Ecken, dazwischen eben: So bleiben auch verzogene und addierte Lagen lauter Flächen mit scharfen Knicken
+vec3 eb(vec2 p,vec2 f,float o){ ZELL=max(2.,floor(PER*f.x+.5)); vec2 g=vec2(p.x*ZELL/PER,p.y*f.y); g.x-=.5*g.y; vec2 n=floor(g),r=g-n;
+  float k=step(1.,r.x+r.y); vec3 w=k>.5?vec3(r.x+r.y-1.,1.-r.y,1.-r.x):vec3(1.-r.x-r.y,r.x,r.y); return h3(rz(n+k)+o)*w.x+h3(rz(n+vec2(1,0))+o)*w.y+h3(rz(n+vec2(0,1))+o)*w.z; }
+float F_(){return mix(2.1,5.,uFx);}
+// Wo der Wert durch die Mitte geht, knickt das Blatt: ein langer, eckig laufender Bruch. y = Abstand zum nächsten Bruch
+vec2 falz(vec2 p){ float F=F_(); vec3 v=eb(p,vec2(1.1,1.3)*F,0.)-.5; vec2 q=p+v.xy*.42/F; float h=0.,a=1.,k=9.,f=F;
+  for(int i=0;i<4;i++){ vec3 e=eb(q,vec2(1.,.9)*f,float(i)*17.+5.)-.5; float m=abs(e.x+.35*e.z); h+=a*(m+.22*e.y)/F; k=min(k,m/(a*.9+.25)); q+=e.yz*.30/f; a*=.45; f*=1.97; }
+  return vec2(h,k); }
+vec2 gZ; // aus H, M braucht beides gleich danach wieder
+float H(vec2 p){ gZ=falz(p); return gZ.x*.50+.00035*gn(p*95.); }
+void M(vec2 p,float h,inout S s){ vec2 z=gZ; float wo=gp(p,vec2(3.,3.),60.)+.5*gp(p,vec2(7.,8.),61.)+.3*gp(p,vec2(19.,17.),62.);
+  vec3 k=mix(uC1,uC2,sat(.5+.75*wo)); k*=.965+.07*vn(p*190.); k=mix(k,uC3,.10*ss(.012+px*2.,.0,z.y));
+  float fa=0.; for(int i=0;i<2;i++){ float f=i==0?9.:15.; ZELL=floor(PER*f+.5); vec2 g=vec2(p.x*ZELL/PER,p.y*f)+vec2(0,float(i)*.37),n=floor(g); for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 c=n+vec2(x,y); vec3 r=h3(rz(c)+70.+float(i)*7.); float a=r.z*6.3; vec2 v=g-c-r.xy; v=mat2(cos(a),-sin(a),sin(a),cos(a))*v; v.y+=(r.x-.5)*2.4*v.x*v.x; float w=.010+px*f*.7; fa=max(fa,ss(w,w*.3,abs(v.y))*ss(.75,.45,abs(v.x))*(.35+.65*r.y)*min(1.,.02/w)); } }
+  k=mix(k,mix(uC3,uC2,.25),fa*.30);
+  s.c=k; s.rauh=max(.55,uRauh); s.f0=.02; s.huelle=.16; s.eigen=k*.07*uKey*(1.+wo); s.ao=.92+.08*ss(.0,.10,z.y); }` },
+
+  drehton: { naht: GLATT, code: /* glsl */ `
+// Rauschen, das genau in den Umfang passt: f = Dichte waagerecht und senkrecht, o = Kennung. Hinten läuft es ungestört weiter
+float gp(vec2 p,vec2 f,float o){ float z=max(1.,floor(PER*f.x+.5)); vec2 g=vec2(p.x*z/PER,p.y*f.y),i=floor(g),r=g-i,u=r*r*r*(r*(r*6.-15.)+10.); float x=i.x-z*floor((i.x+.25)/z+.5),y=i.x+1.; y-=z*floor((y+.25)/z+.5);
+  return 1.4*mix(mix(dot(h3(vec2(x,i.y)+o).xy*2.-1.,r),dot(h3(vec2(y,i.y)+o).xy*2.-1.,r-vec2(1,0)),u.x),mix(dot(h3(vec2(x,i.y+1.)+o).xy*2.-1.,r-vec2(0,1)),dot(h3(vec2(y,i.y+1.)+o).xy*2.-1.,r-1.),u.x),u.y); }
+// Die Rille läuft als Schraube: Nach einem Umlauf liegt sie genau eine Rille höher
+float gang(vec2 p){ return p.y*13.+p.x/PER+.9*gp(p,vec2(1.2,1.9),0.); }
+float korn(vec2 p){ return gn(p*88.)+.6*gn(p*171.); }
+// Fingerkuppe: breite, flache Mulde, dazwischen bleibt ein schmaler Grat stehen, mal kräftig, mal fast verstrichen
+float H(vec2 p){ float g=gang(p),f=abs(fract(g)-.5)*2.,st=sat(.55+1.3*gp(p,vec2(1.3,3.1),9.));
+  return .0085*st*f*f*f+.0016*(1.-.6*st)*abs(fract(g*4.)-.5)+.0011*gp(p,vec2(2.,105.),21.)*sat(1.4-px*90.)+.012*gp(p,vec2(1.1,3.2),14.); }
+void M(vec2 p,float h,inout S s){ float g=gang(p),f=fract(g),gr=abs(f-.5)*2.; gr*=gr*gr;
+  float wo=gp(p,vec2(1.5,1.3),31.)+.5*gp(p,vec2(3.7,3.1),32.);
+  vec3 k=uC1*(.93+.28*wo); k*=.92+.16*vn(p*150.); k*=.97+.12*gr;
+  s.c=k; s.rauh=max(.5,uRauh); s.f0=.02; s.huelle=.1;
+  // Brandwolken: wo die Flamme anlag, dunkler
+  float br=gp(p,vec2(1.2,.9),41.)+.30*wo; s.c=mix(s.c,uC3*(.85+.3*vn(p*120.)),.72*ss(.16,.52,br));
+  // Schamotte: eckige Körnchen, heller oder dunkler als der Scherben
+  float F=74.; vec2 mr; ZELL=floor(PER*F+.5); vec4 v=vor(vec2(p.x*ZELL/PER,p.y*F),1.,mr); vec3 r=h3(v.zw+5.); float ko=step(.80,r.z)*ss(.08,.16+px*F,v.x-.12*r.x); s.c=mix(s.c,r.x<.55?mix(uC1,uC2,.45):uC3*.8,ko*.42);
+  // Kalk wandert beim Trocknen nach außen und bleibt auf den Graten und in Schlieren stehen
+  float ka=gp(p,vec2(1.9,1.5),51.)-.45*wo+.30*gp(p,vec2(10.,13.),53.)+.22*gp(p,vec2(24.,60.),54.)+.20*korn(p)+.16*gr; float K=ss(.10,1.0,ka+uFx*1.3-.42); s.c=mix(s.c,uC2*(.92+.14*vn(p*210.)),K*.85*ss(0.,.05,uFx)); }` },
+
+  kork: { naht: GLATT, takt: '1./F_()', code: /* glsl */ `
+// Rauschen, das genau in den Umfang passt: f = Dichte waagerecht und senkrecht, o = Kennung. Hinten läuft es ungestört weiter
+float gp(vec2 p,vec2 f,float o){ float z=max(1.,floor(PER*f.x+.5)); vec2 g=vec2(p.x*z/PER,p.y*f.y),i=floor(g),r=g-i,u=r*r*r*(r*(r*6.-15.)+10.); float x=i.x-z*floor((i.x+.25)/z+.5),y=i.x+1.; y-=z*floor((y+.25)/z+.5);
+  return 1.4*mix(mix(dot(h3(vec2(x,i.y)+o).xy*2.-1.,r),dot(h3(vec2(y,i.y)+o).xy*2.-1.,r-vec2(1,0)),u.x),mix(dot(h3(vec2(x,i.y+1.)+o).xy*2.-1.,r-vec2(0,1)),dot(h3(vec2(y,i.y+1.)+o).xy*2.-1.,r-1.),u.x),u.y); }
+float F_(){return mix(30.,16.,uFx);}
+// Granulat in zwei Mahlgraden: Ein Teil der groben Körner ist durch feine ersetzt. x = Abstand zur Fuge (in Materialeinheiten), y = Dichte des Korns, zw = Korn
+// Nächster und zweitnächster Keim reichen für die Fuge, das spart den zweiten Durchgang
+vec4 zelle(vec2 q){ vec2 n=floor(q),b=n; float d1=9.,d2=9.; for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 c=n+vec2(x,y),v=c+h3(rz(c)).xy-q; float d=dot(v,v); if(d<d1){d2=d1;d1=d;b=c;} else d2=min(d2,d); } return vec4(sqrt(d2)-sqrt(d1),0.,rz(b)); }
+vec4 korn(vec2 p){ float F=F_(); p+=.10/F*vec2(gn(p*F*2.7),gn(p*F*2.7+5.)); ZELL=floor(PER*F+.5); vec4 v=zelle(p*F); float e=v.x/F*.6;
+  if(h3(v.zw+7.).z>.50) return vec4(e,F,v.zw); float G=F*2.; ZELL=floor(PER*G+.5); vec4 u=zelle(p*G); return vec4(min(e,u.x/G*.6),G,u.zw+400.); }
+float H(vec2 p){ vec4 k=korn(p); return .0016*ss(.0,.0045,k.x)+.0012*(h3(k.zw+3.).x-.5)*ss(0.,.003,k.x)+.0014*gn(p*70.); }
+void M(vec2 p,float h,inout S s){ vec4 k=korn(p); vec3 r=h3(k.zw+3.),r2=h3(k.zw+23.); float a=r2.x*6.3; vec2 l=mat2(cos(a),-sin(a),sin(a),cos(a))*(p*k.y);
+  float t=r.y+.35*(vn(l*vec2(2.,7.)+r.xy*40.)-.5)+.25*(vn(l*vec2(5.,16.)+r.xy*70.)-.5); vec3 c=mix(uC1,uC2,ss(.35,.95,t)); c=mix(c,uC3,ss(.30,.0,t)*.85);
+  c*=.88+.24*vn(p*170.); float po=ss(.70,.82,vn(l*vec2(2.6,9.)+r.yx*90.))*ss(.45,.7,r2.y); po=max(po,ss(.80,.88,vn(p*62.))*.8); c=mix(c,uC3*.38,po*.75);
+  float w=.0012+px*.8,fu=ss(w*1.6,w*.2,k.x-.0012*r2.z); c=mix(c,c*.55,fu*.8); s.c=c; s.rauh=max(.45,uRauh); s.f0=.025; s.ao=1.-.3*max(fu,po); s.huelle=.08; }` },
+
+  jupiter: { naht: GLATT, code: /* glsl */ `
+// Rauschen, das nach einem Umlauf von selbst wiederkehrt: Zellen je Einheit auf eine ganze Zahl gerundet. Versetzen nur in y
+float rn(vec2 p,float f){ float N=max(1.,floor(PER*f+.5)); vec2 g=vec2(p.x*N/PER,p.y*f),i=floor(g),u=g-i,w=u*u*u*(u*(u*6.-15.)+10.),x=vec2(i.x,i.x+1.); x-=N*floor((x+.25)/N+.5);
+  return 1.4*mix(mix(dot(h3(vec2(x.x,i.y)).xy*2.-1.,u),dot(h3(vec2(x.y,i.y)).xy*2.-1.,u-vec2(1,0)),w.x),mix(dot(h3(vec2(x.x,i.y+1.)).xy*2.-1.,u-vec2(0,1)),dot(h3(vec2(x.y,i.y+1.)).xy*2.-1.,u-1.),w.x),w.y); }
+float H(vec2 p){ return .003*rn(p,1.6); }
+vec2 dreh(vec2 v,float a){ float c=cos(a),s=sin(a); return vec2(c*v.x-s*v.y,s*v.x+c*v.y); }
+// Der große Wirbel, einer je Umlauf (auf der Welle in Feldern)
+vec2 auge(vec2 p){ vec2 q=vec2(umlauf(p.x-.13),p.y+.19); if(uForm==6){ q.x=p.x-.13; q.x-=2.6*floor(q.x/2.6+.5); } q.y-=2.1*floor(q.y/2.1+.5); return q; }
+void M(vec2 p,float h,inout S s){ vec2 q=p-Vt.xy/Vt.z*.004,R=vec2(.195,.112)*min(1.,PER*.8),v=auge(q)/R; float l=length(v),tu=mix(.2,1.8,uFx);
+  // Um den Wirbel weichen die Bänder aus und wickeln sich auf
+  if(l<3.2){ vec2 u=dreh(v,3.*exp(-l*l*.42)*ss(3.2,2.2,l)); q+=(u-v)*R; }
+  // Kleine helle Wirbel in einer Kette, zum Zellrand hin auf null
+  float ov=9.; { float N=max(1.,floor(PER*4.2+.5)),f=N/PER; ZELL=N; vec2 g=vec2(q.x*f,(q.y+.47)/.86); float ny=floor(g.y+.5),nx=floor(g.x); vec3 r=h3(rz(vec2(nx,ny))+vec2(0,50)); vec2 w=vec2(.17+.10*r.y,.09+.05*r.y),c=vec2(g.x-nx-.5-(r.x-.5)*.16,(g.y-ny)*.86*f-(r.z-.3)*.5)/w; float a=dot(c,c),e=ss(.0,.10,min(g.x-nx,1.-g.x+nx)); if(r.z<.6&&a<12.){ q+=(dreh(c,-3.*exp(-a*.75)*e)-c)*w/f; ov=a; } }
+  // Vier Stufen Verwirbelung, jede verzerrt die nächste. Quer gestreckt, weil die Bänder aneinander vorbeiziehen
+  for(int i=0;i<5;i++){ float f=2.6*exp2(float(i)*1.05),k=float(i)*7.3; vec2 e=vec2(q.x,q.y*1.6+k); q+=tu*vec2(.34,.15)/f*vec2(rn(e,f),rn(e+vec2(0,3.1),f)); }
+  float y=q.y,f1=rn(vec2(q.x,q.y*6.),5.),f2=rn(vec2(q.x,q.y*7.+3.),14.),fein=f1*.5+f2*.4;
+  // Helle Zonen und dunkle Gürtel im Wechsel, ungleich breit
+  float b=.5+.25*sin(y*21.+2.4*sin(y*5.3+1.)+.1)+.62*(vn(vec2(y*6.,3.))-.5)+.42*(vn(vec2(y*26.,9.))-.5)+.24*fein;
+  vec3 k=mix(uC1,uC2,ss(.28,.62,b)); k=mix(k,uC3,ss(.56,.92,b)*.9); k*=.84+.30*vn(vec2(y*75.+fein*4.,5.)); k=mix(k,uC1*1.05,.55*ss(.12,.5,fein)*(1.-ss(.7,.95,b))); k=mix(k,uC3,.35*ss(-.12,-.5,fein));
+  if(l<1.7){ float w=l+.16*rn(p,7.)+.06*fein,sp; vec2 u=dreh(v,5.5*l+.9*fein)*vec2(1.,2.6)+40.; sp=vn(u*1.5)*.55+vn(u*4.3)*.45; vec3 o=mix(uC3,mix(uC2,uC3,.45),ss(.25,.85,sp)*ss(.0,.7,l)); k=mix(k,uC3*.75,.45*exp(-(w-1.5)*(w-1.5)*60.)); k=mix(k,uC1*(.86+.24*sp),.75*ss(1.42,1.12,w)); k=mix(k,o,ss(1.10,.86,w)); }
+  if(ov<9.) k=mix(k,uC1*1.05,.8*ss(1.1,.5,ov+.5*fein)); k*=.94+.12*vn(p*110.); s.c=k; s.rauh=.42; s.klar=.7; s.klarR=uRauh; s.huelle=.12; }` },
+  eismond: { naht: GLATT, code: /* glsl */ `
+// Rauschen, das nach einem Umlauf von selbst wiederkehrt: Zellen je Einheit auf eine ganze Zahl gerundet. Versetzen nur in y
+float rn(vec2 p,float f){ float N=max(1.,floor(PER*f+.5)); vec2 g=vec2(p.x*N/PER,p.y*f),i=floor(g),u=g-i,w=u*u*u*(u*(u*6.-15.)+10.),x=vec2(i.x,i.x+1.); x-=N*floor((x+.25)/N+.5);
+  return 1.4*mix(mix(dot(h3(vec2(x.x,i.y)).xy*2.-1.,u),dot(h3(vec2(x.y,i.y)).xy*2.-1.,u-vec2(1,0)),w.x),mix(dot(h3(vec2(x.x,i.y+1.)).xy*2.-1.,u-vec2(0,1)),dot(h3(vec2(x.y,i.y+1.)).xy*2.-1.,u-1.),w.x),w.y); }
+// Lange Risse in Scharen: Jede Schar läuft als Schraube um den Körper und trifft sich nach einem Umlauf wieder
+vec3 biege(vec2 p){ return vec3(rn(p+vec2(0,3.3),1.1),rn(p+vec2(0,8.8),2.3)*.4,rn(p+vec2(0,1.8),12.)); }
+// x = Rost, y = helle Mitte, z = Höhe, w = Deckung. fl = Unruhe längs des Risses
+vec4 schar(vec2 p,vec3 b,int i,float zart,float fl){ float f=float(i),wi=f*2.39996+.45,di=.70+.75*fract(f*.618),n=floor(PER*cos(wi)*di+.5); vec2 g=vec2(n/PER,sin(wi)*di); float t=dot(p,g)+fract(f*.414+.2)+.10*dot(b.xy,vec2(cos(f*1.7),sin(f*2.9)))+.0060*b.z,id=floor(t),gl=max(length(g),.2);
+  ZELL=max(abs(n),0.); vec3 z=h3(rz(vec2(id,f+5.))); float d=(t-id-.5-(z.x-.5)*.55)/gl,w=mix(.0050,.027,z.y*z.y*z.y)*zart*(1.+.22*fl),w0=w; w=max(w,px*.7); float bl=w0/w,a=abs(d)/w,m=px/w; // Haarrisse nie schmaler als ein Bildpunkt, dafür blasser
+  if(a>7.) return vec4(0);
+  float k=a-1.05,zw=exp(-k*k*(k>0.?3.4:12.)/(1.+m*m)); return bl*vec4(max(zw*(.85+.4*fl),(.18+.42*z.z)*exp(-a*a*.10)*(.8+.6*fl)),ss(.62+m,.10,a),(zw-.55*ss(.5,.0,a))*w,ss(2.3,1.5,a)); }
+float an(int i){ return sat(mix(3.2,15.,uFx)-float(i)); }
+float H(vec2 p){ vec3 b=biege(p); float h=.004*b.x; for(int i=0;i<4;i++) h+=.45*schar(p,b,i,1.,0.).z*an(i); return h; }
+void M(vec2 p,float h,inout S s){ vec3 b=biege(p); vec2 v=Vt.xy/Vt.z; float w9=rn(p+vec2(0,5.),9.),w25=rn(p+vec2(0,2.),26.),w=rn(p+vec2(0,12.),1.7)+.5*rn(p,4.)+.35*w9,fl=1.1*rn(p+vec2(0,7.),4.5)+.35*w25,ro=0.,hell=0.;
+  for(int i=0;i<15;i++){ int j=14-i; float a=an(j); if(a<=0.) continue; vec4 c=schar(p,b,j,j<4?1.:j<8?.5:.22,fl)*a; ro=mix(1.-(1.-ro)*(1.-min(c.x,1.)),min(c.x,1.),c.w*.85); hell=mix(hell,c.y,c.w); } // junge Risse liegen über den alten
+  // Tiefer im Eis liegen ältere Risse, blass und verschoben
+  vec2 q=p-v*.05; vec3 bq=vec3(b.yx*1.6,0.); float tief=0.; for(int i=17;i<21;i++) tief=max(tief,schar(q,bq,i,1.3,0.).x);
+  // Angetaute Flecken: körnig, vom Rost verfärbt
+  float ch=ss(.10,.50,-w+.6*w25+.3*w9);
+  vec3 k=mix(uC1,uC2,sat(.16+1.1*w+.25*w25)); k=mix(k,mix(uC2,uC3,.30),.45*tief); k=mix(k,mix(uC1,uC3,.55)*(1.+.5*w25),.62*ch);
+  k=mix(k,uC1*1.05,.7*hell); k=mix(k,uC3*(1.+.35*w25),sat(ro)*.96); k*=.95+.10*vn(p*80.);
+  s.c=k*.78; s.eigen=k*(.18+.12*Lt.z)*uKey*(1.-.5*sat(ro)); s.rauh=.5; s.klar=1.-.4*sat(ro); s.klarR=uRauh; s.huelle=.45; }` },
+
+  traene: { naht: GLATT, takt: '1./F_()', code: /* glsl */ `
+float U_(){ return PER>99.?3.8:PER; }
+// Rauschen, das nach einem Umlauf von selbst wiederkehrt: hinten muss nichts überblendet werden. f = Dichte quer und längs
+float ru(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f.y),i=floor(g),w=g-i,u=w*w*w*(w*(w*6.-15.)+10.); float a=mod(i.x,k),b=mod(i.x+1.,k);
+  #define E(x,o) dot(h3(vec2(x,i.y+o.y)).xy*2.-1.,w-o)
+  return 1.4*mix(mix(E(a,vec2(0)),E(b,vec2(1,0)),u.x),mix(E(a,vec2(0,1)),E(b,vec2(1,1)),u.x),u.y); }
+float rw(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f.y),i=floor(g),w=g-i; w=w*w*(3.-2.*w); float a=mod(i.x,k),b=mod(i.x+1.,k); return mix(mix(h3(vec2(a,i.y)).x,h3(vec2(b,i.y)).x,w.x),mix(h3(vec2(a,i.y+1.)).x,h3(vec2(b,i.y+1.)).x,w.x),w.y); }
+// Regler: Tränen je Gruppe, 1 bis 5. Bewusst ohne Verzweigungen, sonst übersetzen manche Treiber sekundenlang. Mehr Tränen brauchen ein größeres Feld, damit jede gleich kräftig bleibt
+float n_(){return floor(1.+uFx*4.99);}
+float F_(){return 37.2/(n_()+3.65);}
+// Eine Gruppe paralleler Tränen, l = längs, b = quer. Ergebnis: Abstand zum Rand (innen positiv), gemessen an der Tränenbreite q_()
+float q_(){ return min(1.,2.05/n_()); }
+float einer(float l,float b){ float n=n_(),sp=.94/n,hw=.165*q_(),hl=mix(.47,.70,step(n,1.5)); b-=(clamp(floor(b/sp+n*.5),0.,n-1.)-(n-1.)*.5)*sp; float a=l/hl; return hw*(1.-a*a)*(1.+.18*a)/q_()-abs(b)/q_(); }
+// Das Raster steht schräg: Ein Umlauf verschiebt beide Richtungen um gleich viele Felder, der Wechsel geht darum immer auf
+float traene(vec2 p){ vec2 g=vec2(p.x+p.y,p.y-p.x)*F_(),n=floor(g),u=g-n-.5; u=mix(u,u.yx,mod(n.x+n.y,2.));
+  return max(einer(u.x,u.y),einer(abs(u.y)-1.,u.x)-9.*step(1.5,n_())); } // einzelne Tränen ragen ins Nachbarfeld
+float H(vec2 p){ float d=traene(p); return (.056*ss(-.030,.100,d)+.05*max(d-.03,0.))*q_()/F_()+.0016*gn(p*1.7)+.00016*gn(p*70.); }
+// Kratzer: je Feld ein kurzer Strich in zufälliger Richtung
+float kratz(vec2 p,float f){ float k=max(1.,floor(U_()*f+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f),i=floor(g),w=g-i-.5; vec3 r=h3(vec2(mod(i.x,k),i.y)+f); float a=(r.x-.5)*2.4; vec2 d=vec2(cos(a),sin(a)); w-=(r.yz-.5)*.3; float b=dot(w,vec2(-d.y,d.x))+.12*(r.y-.5)*dot(w,d)*dot(w,d),br=.012+px*f*.7; return exp(-b*b/(br*br))*ss(.34,.10,abs(dot(w,d)))*min(1.,.02/br)*step(.35,fract(r.z*7.)); }
+void M(vec2 p,float h,inout S s){ float d=traene(p),w=px*F_()*1.4/q_(),wo=ru(p,vec2(3.,2.2)),fl=ru(p,vec2(11.,9.)),en=sat(1.4-px*90.);
+  float kr=kratz(p,9.)+kratz(p+3.,17.)+kratz(p+7.,31.)*.8,zug=rw(p,vec2(14.,230.))-.5,korn=vn(p*190.)-.5;
+  // Walzhaut: matt und wolkig, mit feinen Zügen in Walzrichtung
+  vec3 k=uC2*(.92+.45*wo+.25*fl+.30*zug*en+.22*korn*en); k=mix(k,uC1*.8,sat(kr*.45)); float ra=.56+.10*fl+.08*zug,me=.85;
+  // Schuhsohlen polieren nur die Kuppen, am Fuß bleibt der Schmutz liegen
+  float blank=ss(.030-w,.085+w*.5,d+.012*fl); vec3 kb=uC1*(.94+.10*wo+.10*zug*en); k=mix(k,kb*(1.-.18*sat(kr)),blank); ra=mix(ra,uRauh+.05*fl+.12*sat(kr)+.04*zug*en,blank); me=mix(me,1.,blank);
+  float fuss=ss(-.105-w,-.012,d)*ss(.045+w,.000,d)*sat(.62+.9*fl+.7*wo+.5*korn),staub=.30*ss(.05,.5,wo+.5*fl)*(1.-blank);
+  k=mix(k,uC3,sat(.85*fuss+staub)); me*=1.-.85*sat(fuss+staub); ra=mix(ra,.92,sat(fuss+staub));
+  s.c=k; s.metall=me; s.rauh=ra; s.f0=.03; s.ao=1.-.45*fuss; }` },
+
+  schalung: { naht: GLATT, takt: '1./D_()', code: /* glsl */ `
+float U_(){ return PER>99.?3.8:PER; }
+// Rauschen, das nach einem Umlauf von selbst wiederkehrt: hinten muss nichts überblendet werden. f = Dichte quer und längs
+float ru(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f.y),i=floor(g),w=g-i,u=w*w*w*(w*(w*6.-15.)+10.); float a=mod(i.x,k),b=mod(i.x+1.,k);
+  #define E(x,o) dot(h3(vec2(x,i.y+o.y)).xy*2.-1.,w-o)
+  return 1.4*mix(mix(E(a,vec2(0)),E(b,vec2(1,0)),u.x),mix(E(a,vec2(0,1)),E(b,vec2(1,1)),u.x),u.y); }
+float rw(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f.y),i=floor(g),w=g-i; w=w*w*(3.-2.*w); float a=mod(i.x,k),b=mod(i.x+1.,k); return mix(mix(h3(vec2(a,i.y)).x,h3(vec2(b,i.y)).x,w.x),mix(h3(vec2(a,i.y+1.)).x,h3(vec2(b,i.y+1.)).x,w.x),w.y); }
+float D_(){return mix(4.,10.5,uFx);}
+// H läuft mehrmals je Pixel: Verzerrung und Treffer des ersten Laufs merken, M nimmt sie wieder
+int gI=0; vec2 gW; vec4 gT; struct Br{ float u,b,e,y; vec2 z; }; // Lage quer (0..1), Breite, Abstand zur Fuge, Lage längs (0..1), Kennung
+Br gB;
+Br brett(vec2 p){ ZELL=floor(PER*D_()+.5); float x=p.x*D_(),i=floor(x+.5),r=(h3(rz(vec2(i,3))).x-.5)*.40; if(x<i+r) i-=1.; float a=i+(h3(rz(vec2(i,3))).x-.5)*.40,b=i+1.+(h3(rz(vec2(i+1.,3))).x-.5)*.40; float c=rz(vec2(i,3)).x;
+  Br o; o.b=b-a; o.u=(x-a)/o.b; float y=p.y*.82+h3(vec2(c,9.)).y*5.,j=floor(y); o.y=y-j; o.z=vec2(c,j); o.e=min(min(x-a,b-x)/D_(),min(o.y,1.-o.y)/.82); return o; }
+// Jahresringe des Schalbretts: Fladern, je Brett an anderer Stelle aus dem Stamm geschnitten
+float maser(Br o,vec3 r){ vec2 q=vec2((o.u-.5)*o.b+(r.x-.5)*1.1,(o.y-.15-.7*r.y)*.95); return length(q*vec2(1.,.62))*(11.+6.*r.z)+gW.x; }
+float ring(float l){ float f=fract(l); return ss(0.,.62,f)*ss(1.,.80,f); }
+// Lunker: Luftblasen an der Schalhaut, wenige große, viele kleine, nie ganz rund
+float lunker(vec2 p,float f,float d){ float k=max(1.,floor(U_()*f+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f),i=floor(g); vec3 r=h3(vec2(mod(i.x,k),i.y)+f*3.); float t=min(r.z/d,1.),R=.06+.17*t*t*t; vec2 w=g-i-.5-(r.xy-.5)*.5; float a=r.x*6.3; w=mat2(cos(a),sin(a),-sin(a),cos(a))*w*vec2(1.,1.+.7*r.y); float l=length(w)+R*.22*sin(w.x*2.6/R+r.y*40.)*sin(w.y*2.1/R+r.x*30.)+R*.12*sin(w.x*5.1/R-w.y*3.7/R); return step(r.z,d)*ss(R+px*f*.6,R*.45-px*f*.3,l); }
+float lu(vec2 p){ float d=.16+.22*gW.y; return max(lunker(p,15.,d),lunker(p+5.,34.,d*1.1)*.7); }
+float grat(Br o,vec2 p){ float w=.0026+px*.6,y=p.y*11.+o.z.x*5.,s=sat(.72+.4*sin(y)+.35*sin(y*2.7+1.)); return exp(-o.e*o.e/(w*w))*s*min(1.,.0032/w); }
+float H(vec2 p){ if(gI==0) gW=vec2(.60*ru(p,vec2(4.,2.2)),ru(p,vec2(1.8,1.5))); Br o=brett(p); vec3 r=h3(o.z+5.); float en=sat(1.5-px*70.); vec4 t=vec4(ring(maser(o,r)),rw(p,vec2(120.,5.)),lu(p),grat(o,p)); if(gI==0){ gT=t; gB=o; } gI++;
+  return .0024*t.x*(.5+.6*r.y)*en+.0014*t.y*en+.0050*(r.z-.5)*ss(.0,.004,o.e)+.0062*t.w-.0075*t.z+.0016*gW.y; }
+void M(vec2 p,float h,inout S s){ gI=0; Br o=gB; vec3 r=h3(o.z+5.); float en=sat(1.5-px*70.),ri=gT.x,fa=gT.y,l=gT.z,g=gT.w;
+  float wo=.55*ru(p,vec2(1.9,1.6))+.32*ru(p+3.,vec2(4.6,3.6))+.20*ru(p+8.,vec2(11.,8.)),fein=ru(p,vec2(27.,22.));
+  vec3 k=mix(uC1,uC2,sat(.40+1.75*wo+.34*(r.x-.5))); k*=.95+.10*fein+.10*(vn(p*170.)-.5)*en; k*=1.+(.05*(ri-.5)+.07*(fa-.5))*en;
+  // Zementleim läuft in die Fugen: am Brettrand dunkler, der Grat selbst hell gebrochen
+  k*=1.-.24*ss(.013,.003,o.e)*(1.-g); k=mix(k,uC1*1.25,.85*g);
+  // Wasserfleck mit dunklem Rand, wie ihn ablaufendes Wasser zurücklässt
+  float n=ru(p+11.,vec2(1.5,.85))+.05*fein,in1=ss(.30,.345,n),rand=in1*ss(.42,.335,n); k*=1.-.15*in1-.20*rand; 
+  k=mix(k,uC3,.66*l); s.c=k; s.rauh=mix(max(uRauh,.45),.95,sat(l+.3*(1.-in1))); s.f0=.022*(1.-l); s.ao=1.-.45*l; }` },
+
+  sandstein: { naht: GLATT, code: /* glsl */ `
+float U_(){ return PER>99.?3.8:PER; }
+// Rauschen, das nach einem Umlauf von selbst wiederkehrt: hinten muss nichts überblendet werden. f = Dichte quer und längs
+float ru(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f.y),i=floor(g),w=g-i,u=w*w*w*(w*(w*6.-15.)+10.); float a=mod(i.x,k),b=mod(i.x+1.,k);
+  #define E(x,o) dot(h3(vec2(x,i.y+o.y)).xy*2.-1.,w-o)
+  return 1.4*mix(mix(E(a,vec2(0)),E(b,vec2(1,0)),u.x),mix(E(a,vec2(0,1)),E(b,vec2(1,1)),u.x),u.y); }
+float rw(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f.y),i=floor(g),w=g-i; w=w*w*(3.-2.*w); float a=mod(i.x,k),b=mod(i.x+1.,k); return mix(mix(h3(vec2(a,i.y)).x,h3(vec2(b,i.y)).x,w.x),mix(h3(vec2(a,i.y+1.)).x,h3(vec2(b,i.y+1.)).x,w.x),w.y); }
+// Rauschen nur längs einer Schicht, nach einem Umlauf gleich. o = eigene Folge je Schüttung
+float r1(float x,float f,float o){ float k=max(1.,floor(U_()*f+.5)),g=x*k/U_(),i=floor(g),w=g-i; w=w*w*(3.-2.*w); return mix(h3(vec2(mod(i,k),o)).x,h3(vec2(mod(i+1.,k),o)).x,w); }
+int gI=0; vec3 gW; float gHa;
+// Dünen: Jede Schüttung liegt schräg und wird von der nächsten flach gekappt. x = Lage quer zu den Schichten, y = Höhe in der Schüttung, z = Kennung
+float kante(float x,float j){ return j+(r1(x,1.2,j+40.)-.5)*.95; }
+vec3 duene(vec2 p){ if(gI==0) gW=vec3(.085*ru(p,vec2(1.8,1.6))+.012*ru(p,vec2(8.,6.)),.16*ru(p+4.,vec2(1.2,1.4)),ru(p,vec2(5.,4.))); float y=p.y*4.2+gW.y,j=floor(y+.5),a=kante(p.x,j); if(y<a){ j-=1.; a=kante(p.x,j); } float b=kante(p.x,j+1.),v=sat((y-a)/max(b-a,.08)); vec3 r=h3(vec2(j,6.));
+  float hoch=y-a; return vec3(p.x+gW.x+(.28+.85*r.y)*sqrt(hoch+.03),v,j); }
+// Härte der Schichten: feine Lagen auf breiten Bändern
+float hart(vec3 d,float w){ return .50*r1(d.x,10.,d.z)+.32*r1(d.x,30.,d.z+100.)+.18*mix(.5,r1(d.x,80.,d.z+200.),w); }
+float H(vec2 p){ vec3 d=duene(p); float w=sat(1.6-px*110.),a=hart(d,w); if(gI==0) gHa=a; gI++; return .0170*ss(.34,.60,a)+.0022*ss(.0,.10,d.y)+.0045*gW.z*.6+(.0009*gn(p*95.)+.0006*gn(p*210.))*w; }
+void M(vec2 p,float h,inout S s){ gI=0; vec3 d=duene(p); vec3 r=h3(vec2(d.z,17.)); float w=sat(1.6-px*110.),a=gHa; gI=0;
+  float breit=r1(d.x,5.5,d.z+300.),band=r1(d.x,19.,d.z+400.),fein=mix(.5,r1(d.x,62.,d.z+500.),w);
+  float rot=sat((uFx-.5)*1.5+.5+.95*(breit-.5)+.55*(band-.5)+.55*(r.x-.5)+.35*gW.z*.6);
+  vec3 k=mix(uC1,uC2,ss(.15,.85,rot)); k=mix(k,uC3,.70*ss(.60,.86,band*.6+fein*.4+.25*(r.y-.5))); k=mix(k,uC2*.62,.32*ss(.66,.96,r1(d.x,40.,d.z+600.))*w);
+  k*=.84+.26*a+.10*(fein-.5); k*=1.-.16*ss(.05,.0,d.y);
+  float korn=vn(p*230.),k2=vn(p*120.+7.); k*=1.+(.60*(korn-.5)+.42*(k2-.5))*w; 
+  s.c=k; s.rauh=max(uRauh,.6); s.f0=.018; s.ao=mix(.72,1.,ss(.28,.55,a)); }` },
+
+  quader: { naht: GLATT, takt: '1./F_()', code: /* glsl */ `
+float U_(){ return PER>99.?3.8:PER; }
+// Rauschen, das nach einem Umlauf von selbst wiederkehrt: hinten muss nichts überblendet werden. f = Dichte quer und längs
+float ru(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f.y),i=floor(g),w=g-i,u=w*w*w*(w*(w*6.-15.)+10.); float a=mod(i.x,k),b=mod(i.x+1.,k);
+  #define E(x,o) dot(h3(vec2(x,i.y+o.y)).xy*2.-1.,w-o)
+  return 1.4*mix(mix(E(a,vec2(0)),E(b,vec2(1,0)),u.x),mix(E(a,vec2(0,1)),E(b,vec2(1,1)),u.x),u.y); }
+float rw(vec2 p,vec2 f){ float k=max(1.,floor(U_()*f.x+.5)); vec2 g=vec2(p.x*k/U_(),p.y*f.y),i=floor(g),w=g-i; w=w*w*(3.-2.*w); float a=mod(i.x,k),b=mod(i.x+1.,k); return mix(mix(h3(vec2(a,i.y)).x,h3(vec2(b,i.y)).x,w.x),mix(h3(vec2(a,i.y+1.)).x,h3(vec2(b,i.y+1.)).x,w.x),w.y); }
+float F_(){return mix(2.6,6.4,uFx);}
+int gI=0; vec2 gW,gH; struct Q{ float e; vec2 l,z; float am; }; // Abstand zur Fuge, Lage im Stein, Kennung, Lage längs der nächsten Kante
+Q gQ;
+float ry(float j){ return j+(h3(vec2(j,51.)).x-.5)*.44; }
+float rx(float i,float j){ return i+(h3(rz(vec2(i,j))+70.).x-.5)*.52; }
+// Lagen und Stoßfugen sind je Reihe versetzt und verschieden breit
+Q quad(vec2 p){ ZELL=floor(PER*F_()+.5); if(gI==0) gW=.0028*vec2(ru(p,vec2(9.,9.)),ru(p+3.,vec2(9.,9.)))+.0010*ru(p,vec2(37.,37.)); vec2 q=p+gW; float y=q.y*F_()*1.62,j=floor(y+.5); if(y<ry(j)) j-=1.; float a=ry(j),b=ry(j+1.);
+  float x=q.x*F_()+.5*mod(j,2.)+.3*h3(vec2(j,52.)).x,i=floor(x+.5); if(x<rx(i,j)) i-=1.; float c=rx(i,j),d=rx(i+1.,j);
+  vec2 k=vec2(min(x-c,d-x)/F_(),min(y-a,b-y)/F_()/1.62); const float R=.016; vec2 m=R-k; Q o; o.e=R-length(max(m,0.))-min(max(m.x,m.y),0.); o.l=vec2(x-.5*(c+d),(y-.5*(a+b))/1.62)/F_(); o.z=rz(vec2(i,j)); o.am=k.x<k.y?o.l.y:o.l.x; return o; }
+const float FU=.0034,RA=.0225;   // halbe Fuge, Ende des Randschlags
+// Scharrierhiebe: Bahnen paralleler Schläge, je Stein in anderer Richtung. x = Relief 0..1, y = Kennung des Hiebs
+vec2 hieb(Q o){ vec3 r=h3(o.z+13.); float a=(r.x<.42?.72:r.x<.84?-.72:r.x<.92?.05:1.45)+(r.y-.5)*.35; vec2 q=mat2(cos(a),-sin(a),sin(a),cos(a))*o.l; float t=q.y/.066+r.z*5.,b=floor(t),fb=t-b; vec3 rb=h3(vec2(b,o.z.x+o.z.y*31.)); 
+  float s=q.x/.0140+rb.x+(fb-.5)*(rb.y-.5)*1.1,i=floor(s),f=s-i; vec3 z=h3(vec2(i+b*37.,o.z.x+o.z.y*17.)); f=sat(f+(z.x-.5)*.22); float v=ss(0.,.28,f)*ss(1.04,.36,f); v=1.-(1.-v)*(.55+.45*z.y)*ss(.0,.10+.16*z.z,fb)*ss(1.,.90-.14*z.x,fb); return vec2(v,z.z); }
+float H(vec2 p){ Q o=quad(p); vec2 hi=hieb(o); if(gI==0){ gQ=o; gH=hi; } gI++; vec3 r=h3(o.z+29.); float en=sat(1.5-px*75.),st=ss(FU-.0020-px*.3,FU+.0030+px*.3,o.e),sp=ss(RA-.002,RA+.004,o.e); 
+  return .022*st+sp*(.0030+.0042*hi.x*en)+(1.-sp)*st*.0004*sin(o.am*760.)*sat(1.5-px*230.)+.004*(r.x-.5)*st+dot(o.l,r.yz-.5)*.05*st+.0006*gn(p*80.)*en; }
+void M(vec2 p,float h,inout S s){ gI=0; Q o=gQ; vec3 r=h3(o.z+29.); float en=sat(1.5-px*75.),st=ss(FU-.0020-px,FU+.0020+px,o.e),sp=ss(RA-.002-px*.5,RA+.004+px*.5,o.e); vec2 hi=gH;
+  float wo=ru(p,vec2(5.,4.)),ad=ru(p+6.,vec2(13.,34.)),korn=vn(p*210.)-.5,k2=ru(p,vec2(60.,60.));
+  vec3 k=mix(uC1,uC2,sat(.05+1.05*r.x*r.x+.55*wo+.40*ad)); k*=.92+.18*r.y+(.20*korn+.12*k2)*en;
+  // Frisch gehauen ist der Stein hell, in den Furchen setzt sich Staub ab
+  k*=mix(1.05,mix(.66,1.16,hi.x)+.08*(hi.y-.5),sp*en); k=mix(k,uC3,.18*ss(.004,.0,abs(o.e-RA))*en);
+  k=mix(uC3*(1.+.5*korn),k,st); k*=mix(.78,1.,ss(FU,FU+.007,o.e));
+  s.c=k; s.rauh=mix(1.,max(uRauh,.5),st); s.f0=.02*st; s.ao=mix(.35,1.,ss(.0,FU+.004,o.e))*mix(1.,.80+.20*hi.x,sp*en); }` },
 }

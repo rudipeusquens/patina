@@ -1,4 +1,6 @@
 // Gemeinsame Helfer der Patina-Tests
+import { MATERIALIEN } from '../src/material/daten.ts'
+export const ANZAHL = MATERIALIEN.length, anzahlIn = (familie) => MATERIALIEN.filter((m) => m.familie === familie).length
 export const text = (p, s) => p.$eval(s, (e) => e.textContent.trim())
 export const wert = (p, f, ...a) => p.evaluate(f, ...a)
 export const live = (p, s) => p.waitForFunction((x) => document.querySelector(x)?.dataset.zustand === 'live', { timeout: 40000 }, s)

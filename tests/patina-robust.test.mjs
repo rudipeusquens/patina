@@ -1,13 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { setup, pause } from './lib.mjs'
-import { live, text, wert } from './patina-hilfe.mjs'
+import { ANZAHL, live, text, wert } from './patina-hilfe.mjs'
 
 const t = setup('patina')
 
 test('Unsinnige Adressen und kaputte Daten im Speicher stören nicht', async () => {
   const p = await t.open('?familie=toString&ton=constructor&glanz=__proto__', { reduced: true })
-  assert.equal(await text(p, '#anzahl'), '46 Materialien')
+  assert.equal(await text(p, '#anzahl'), `${ANZAHL} Materialien`)
   await p.goto(`${t.url}material/seladon/?licht=toString&form=__proto__&farbe=zzz&glanz=1e9`); await live(p, '#schau patina-flaeche'); assert.equal(await text(p, '#w-glanz'), '100 %')
   await p.goto(`${t.url}vergleich/?a=toString&b=samt~gNaN&licht=constructor&t=-9`); await live(p, '#flaeche')
   await wert(p, () => localStorage.setItem('patina:sammlung', JSON.stringify([null, { id: 'a', name: 'x', rezept: 'weg' }, { id: 'b', rezept: 'samt' }, { id: 'c', name: 'gut', rezept: 'samt~g20' }])))
