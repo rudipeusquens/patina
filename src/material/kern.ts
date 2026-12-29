@@ -33,7 +33,8 @@ float gn(vec2 p){ vec2 i=floor(p),f=p-i,u=f*f*f*(f*(f*6.-15.)+10.);
   return 1.4*mix(mix(G(vec2(0)),G(vec2(1,0)),u.x),mix(G(vec2(0,1)),G(vec2(1,1)),u.x),u.y); }
 const mat2 DR=mat2(.8,.6,-.6,.8);
 float fbm(vec2 p,int n){ float s=0.,a=.5; for(int i=0;i<n;i++){ s+=a*gn(p); p=DR*p*2.03+17.3; a*=.5; } return s; }
-vec2 rz(vec2 c){ return ZELL>0.?vec2(c.x-ZELL*floor((c.x+.5)/ZELL+.5),c.y):c; }
+// Zellkennung auf dem Umlauf. +.25, damit die Teilung nie genau auf der Rundungsgrenze liegt: Grafikkarten teilen nicht alle gleich
+vec2 rz(vec2 c){ return ZELL>0.?vec2(c.x-ZELL*floor((c.x+.25)/ZELL+.5),c.y):c; }
 // Voronoi: x = Abstand zur Kante, y = Abstand zum Mittelpunkt, zw = Zelle
 vec4 vor(vec2 p,float j,out vec2 mr){ vec2 n=floor(p),f=p-n,mg; float md=9.;
   for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y),r=g+.5+(h3(rz(n+g)).xy-.5)*j-f; float d=dot(r,r); if(d<md){md=d;mr=r;mg=g;} }
