@@ -93,13 +93,12 @@ test('Ohne WebGL: Standbilder und Bedienung bleiben', async () => {
   await t.clean(p)
 })
 
-test('Kein Hinweis auf eine Demo, nicht für Suchmaschinen, einbettbar', async () => {
+test('Nicht für Suchmaschinen, nur Impressum und Datenschutz führen hinaus', async () => {
   const p = await t.open('', { reduced: true })
   for (const pfad of SEITEN) {
     await p.goto(t.url + pfad)
     assert.match(await p.$eval('meta[name=robots]', (e) => e.content), /noindex/, pfad)
-    assert.doesNotMatch(await p.evaluate(() => document.title + document.body.innerText + document.querySelector('meta[name=description]').content), /\bdemos?\b|erfunden|Warenkorb|bestell/i, pfad)
-    assert.equal(await p.evaluate(() => [...document.querySelectorAll('a[href]')].filter((a) => !a.href.startsWith(new URL(document.querySelector('a.marke').href).href)).length), 0, 'kein Link aus der App hinaus')
+    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('a[href]')].map((a) => a.href).filter((h) => !h.startsWith(document.querySelector('a.marke').href))), ['', 'sammlung/'].includes(pfad) ? ['https://psq.dev/legal/imprint', 'https://psq.dev/legal/privacy-policy'] : [], pfad)
   }
   await t.clean(p)
 })

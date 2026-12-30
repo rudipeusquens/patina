@@ -10,7 +10,7 @@ const VORN = ['malachit', 'seladon', 'dichroit', 'damast', 'kintsugi', 'paillett
 const verteilt = Object.keys(FAMILIEN).flatMap((f, k) => MATERIALIEN.filter((m) => m.familie === f).map((m, i, l) => ({ m, ort: (i + ((k * 4) % 9) / 9) / l.length }))).sort((a, b) => a.ort - b.ort).map((x) => x.m)
 const gemischt = [...VORN.map((id) => MATERIALIEN.find((m) => m.id === id)!), ...verteilt.filter((m) => !VORN.includes(m.id))]
 ---
-<Seite ort="bibliothek">
+<Seite ort="bibliothek" fusszeile>
   <section class="ansage" aria-labelledby="titel">
     <h1 id="titel">Oberflächen, die auf Licht antworten</h1>
     <p>{MATERIALIEN.length} Materialien aus unserer Werkstatt. Such dir eins aus, dreh es im Tageslicht und stell Farbe und Struktur ein.</p>

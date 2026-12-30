@@ -55,3 +55,7 @@ Einbetten:
     <iframe src="https://patina.psq.dev/" title="Patina" width="1280" height="800" allow="clipboard-write"></iframe>
 
 Alle Seiten tragen `noindex`, damit Suchmaschinen sie nicht aufnehmen. Eine `robots.txt` mit Sperre gehört nicht dazu: Sie würde verhindern, dass Suchmaschinen das `noindex` überhaupt lesen.
+
+## Lizenzen
+
+Schriften, Symbole und Programmteile anderer Urheber stehen mit ihren Lizenztexten in [`public/lizenzen.txt`](public/lizenzen.txt), auf der Seite unter `/lizenzen.txt`. Wer etwas Fremdes hinzufügt oder austauscht, ergänzt es dort.

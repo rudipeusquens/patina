@@ -68,6 +68,7 @@ dialog { border: 0; border-radius: 28px; padding: 0; background: var(--weiss); c
 .kopf [aria-current] { color: var(--kobalt); }
 .kopf nav b { display: inline-block; min-width: 1.4em; margin-left: 6px; font-weight: 400; color: var(--grau); }
 main[data-luft] { padding-bottom: 72px; }
+.fusszeile { display: flex; flex-wrap: wrap; gap: 4px 24px; padding: 0 var(--rand) 28px; font-size: 14px; } .fusszeile a { padding: 8px 0; color: var(--grau); text-decoration: none; } .fusszeile a:hover { color: var(--tinte); text-decoration: underline; }
 .meldung { position: fixed; z-index: 70; left: 50%; bottom: 28px; transform: translateX(-50%); display: flex; align-items: center; gap: 18px; min-height: 48px; padding: 8px 24px; border-radius: 99px; background: var(--tinte); color: #fff; box-shadow: 0 14px 34px -12px rgb(21 27 51 / .5); }
 body:has(.leisten:not([hidden])) .meldung { bottom: 86px; } /* über dem Umschalter für die Form */
 .meldung a, .meldung button { color: var(--schicht); text-decoration: underline; text-underline-offset: 3px; font-weight: 500; } .meldung :focus-visible { outline-color: var(--schicht); }

@@ -37,7 +37,7 @@ export const offline = (basis, bildstand) => ({
     'astro:build:done': ({ dir }) => {
       const ort = fileURLToPath(dir), h = createHash('md5')
       // Kugeln folgen nach dem Start, Vasen beim Ansehen, Schriftzeichen fremder Alphabete braucht hier niemand
-      const dateien = readdirSync(ort, { recursive: true }).map(String).filter((d) => /\.(html|js|css|woff2|webmanifest|svg|png)$/.test(d) && !/cyrillic|greek|vietnamese|^sw\.js$/.test(d)).sort()
+      const dateien = readdirSync(ort, { recursive: true }).map(String).filter((d) => /\.(html|js|css|woff2|webmanifest|svg|png|txt)$/.test(d) && !/cyrillic|greek|vietnamese|^sw\.js$/.test(d)).sort()
       for (const d of dateien) h.update(d).update(readFileSync(join(ort, d)))
       writeFileSync(join(ort, 'sw.js'), worker(h.digest('hex').slice(0, 10), basis, bildstand, dateien.map((d) => d.replace(/(^|\/)index\.html$/, '$1')), readdirSync(join(ort, 'bilder')).filter((d) => d.endsWith('-kugel.webp')).map((d) => `bilder/${d}?v=${bildstand}`)))
     },

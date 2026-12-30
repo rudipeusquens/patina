@@ -26,6 +26,7 @@ float ly(float y){ return uForm==6?1.3*sin(y/1.3):y; }
 vec2 lage2(vec2 p){ return uForm==6?vec2(lx(p.x),ly(p.y)):p; }
 float umlauf(float x){ return x-PER*floor(x/PER+.5); }
 #define RUND(f,p) (abs(umlauf((p).x))<PER*.32?f(vec2(umlauf((p).x),(p).y)):mix(f(vec2(umlauf((p).x),(p).y)),f(vec2(umlauf((p).x)-PER*sign(umlauf((p).x)),(p).y)),.5*smoothstep(PER*.32,PER*.5,abs(umlauf((p).x)))))
+// Zufallszahlen: PCG3D von Mark Jarzynski und Marc Olano (MIT), siehe public/lizenzen.txt
 vec3 h3(vec2 p){ uvec3 v=uvec3(uvec2(ivec2(floor(p))),77u); v=v*1664525u+1013904223u; v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; v^=v>>16u; v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; return vec3(v)*(1./4294967295.); }
 float vn(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return mix(mix(h3(i).x,h3(i+vec2(1,0)).x,f.x),mix(h3(i+vec2(0,1)).x,h3(i+vec2(1,1)).x,f.x),f.y); }
 float gn(vec2 p){ vec2 i=floor(p),f=p-i,u=f*f*f*(f*(f*6.-15.)+10.);
@@ -35,6 +36,7 @@ const mat2 DR=mat2(.8,.6,-.6,.8);
 float fbm(vec2 p,int n){ float s=0.,a=.5; for(int i=0;i<n;i++){ s+=a*gn(p); p=DR*p*2.03+17.3; a*=.5; } return s; }
 // Zellkennung auf dem Umlauf. +.25, damit die Teilung nie genau auf der Rundungsgrenze liegt: Grafikkarten teilen nicht alle gleich
 vec2 rz(vec2 c){ return ZELL>0.?vec2(c.x-ZELL*floor((c.x+.25)/ZELL+.5),c.y):c; }
+// Kantenabstand nach Inigo Quilez, iquilezles.org/articles/voronoilines (MIT), siehe public/lizenzen.txt
 // Voronoi: x = Abstand zur Kante, y = Abstand zum Mittelpunkt, zw = Zelle
 vec4 vor(vec2 p,float j,out vec2 mr){ vec2 n=floor(p),f=p-n,mg; float md=9.;
   for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y),r=g+.5+(h3(rz(n+g)).xy-.5)*j-f; float d=dot(r,r); if(d<md){md=d;mr=r;mg=g;} }
@@ -92,7 +94,8 @@ float leuchte(vec3 P,vec3 N,vec3 V,float r,float an,vec3 T){ vec3 R=reflect(-V,N
   return g*ss(.0,.22,R.z)*ss(0.,.12,dot(N,normalize(gL-P))); }
 vec3 schlick(vec3 f,float c){ return f+(max(vec3(1.),f)-f)*pow(1.-sat(c),5.); }
 
-vec3 ton(vec3 c){ // Khronos PBR Neutral: hält Materialfarben
+// Khronos PBR Neutral (Apache 2.0), geändert: Abzug o nur zu 45 Prozent; siehe public/lizenzen.txt. Hält Materialfarben
+vec3 ton(vec3 c){
   float x=min(c.r,min(c.g,c.b)); float o=x<.08?x-6.25*x*x:.04; c-=o*.45; float p=max(c.r,max(c.g,c.b)); if(p<.76) return c;
   float d=.24; float n=1.-d*d/(p+d-.76); c*=n/p; float g=1.-1./(.15*(p-n)+1.); return mix(c,vec3(n),g); }
 
