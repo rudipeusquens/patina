@@ -18,7 +18,7 @@ test('Detail: beginnt mit der Vase; Regler, Farbe und Form ändern das Bild, die
   await klick(p, 'button[data-form="koerper"]'); await adresse(p, () => ['farbe=2060a0', 'glanz=63', 'form=koerper'].every((x) => location.search.includes(x)))
   await p.reload(); assert.equal(await text(p, '#w-glanz'), '63 %'); assert.equal(await p.$eval('#eigene', (e) => e.value), '#2060a0'); assert.equal(await p.$eval(F, (e) => e.getAttribute('form')), 'koerper')
   await klick(p, '#zuruecksetzen'); await adresse(p, () => !location.search.includes('farbe')); assert.equal(await text(p, '#w-glanz'), '58 %')
-  await klick(p, '#zufall'); await adresse(p, () => /farbe=[0-9a-f]{6}/.test(location.search)); assert.notEqual(await text(p, '#farbname'), 'Champagner')
+  await klick(p, '#zufall'); await adresse(p, () => /farbe=[0-9a-f]{6}/.test(location.search)); assert.notEqual(await text(p, '#farbname'), 'Hellgold')
   await t.clean(p)
 })
 
