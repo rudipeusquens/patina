@@ -1,60 +1,47 @@
+<a href="https://psq.dev/projekte/patina"><img src="docs/bilder/banner.webp" alt="Patina: schillernde Kugel mit Schriftzug" width="100%"></a>
+
 # Patina
 
-Digitale Materialbibliothek einer erfundenen Manufaktur. Die Bilder sind keine Fotos: Jede Oberfläche ist ein eigenes WebGL-Material.
+Eine digitale Materialbibliothek mit 80 Oberflächen, die auf Licht antworten. Keine davon ist ein Foto: Jedes Material wird live im Browser berechnet. Die Manufaktur dahinter ist erfunden.
 
-## Bedienung in Kürze
-Die Bibliothek zeigt fertige Kugelbilder. Ein Klick öffnet das Material auf der Vase: Ziehen dreht, der Zeiger bewegt das Licht, Farbe und Struktur lassen sich einstellen. Zur Wahl stehen Vase, Kugel und Welle. Eigene Ergebnisse landen in der Sammlung (im Browser gespeichert).
+**[Projekt auf psq.dev ansehen](https://psq.dev/projekte/patina)** &nbsp;|&nbsp; [Patina selbst ausprobieren](https://patina.psq.dev/)
 
-## Auf dem Handy
-Unter 1000 px Breite wird die Seite zur App: Leiste unten, Einstellungen als Karte mit Griff vor der Vase, Filter und Materialwahl als Karten von unten (`src/lib/karte.ts`), Wischen statt Ziehen. Alle Regeln fürs Aussehen stehen in `src/styles/mobil.css`. `tests/patina-handy-wege.test.mjs` spielt die App mit Tippen und Wischen durch.
+<a href="https://psq.dev/projekte/patina"><img src="docs/bilder/rundgang.webp" alt="Rundgang durch Patina: ein Material öffnen, drehen, Licht und Farbe ändern" width="100%"></a>
 
-Patina lässt sich installieren (Android: im Menü des Browsers, iPhone: Teilen, dann „Zum Home-Bildschirm“) und läuft danach auch offline. Dafür sorgen `src/pages/manifest.webmanifest.ts` und der Service Worker, den `werkzeug/offline.mjs` bei jedem Bau nach `dist/sw.js` schreibt. Seiten kommen immer zuerst aus dem Netz, eine neue Fassung ist also sofort zu sehen. Eingebettet in eine andere Seite bleibt er aus. Die App-Symbole zeichnet `npm run symbole`.
+## Was man damit machen kann
 
-## Aufbau
-- `src/material/daten.ts` – alle Materialien: Namen, Texte, Farben, Reglerwerte, technische Daten
-- `src/material/muster.ts` – die Shader. Je Muster `H()` (Relief) und `M()` (Oberfläche)
-- `src/material/kern.ts` – Rauschen, Licht, Formen (Kugel, Vase, Welle)
-- `src/material/licht.ts` – das eine Tageslicht und seine Ruhelage
-- `src/material/motor.ts` – der eine gemeinsame WebGL-Kontext; `src/lib/flaeche.ts` – `<patina-flaeche>` mit Standbild und Live-Bild
-- `src/components/Schriftzug.astro` – die Marke; Farben stehen oben in `src/styles/grund.css`
-- `src/lib/ziehen.ts` – Drehen mit Schwung, Zupfen an der Welle; `src/lib/ablage.ts` – die Sammlung samt Startbestand (`VORGABE`)
+- 80 Materialien entdecken, von Kintsugi über Damaststahl bis Zopfstrick
+- Jedes auf Vase, Kugel oder Welle ansehen und drehen, der Zeiger bewegt das Licht
+- Farbe, Glanz und Struktur einstellen, zwei Materialien vergleichen
+- Eigene Ergebnisse in der Sammlung speichern
+- Am Handy wie eine App nutzen, auch ohne Internet
 
-## Schnell zum 3D-Bild
-Ruht der Zeiger auf einem Material, lädt `src/lib/vorladen.ts` das Vasenbild und übersetzt den Shader schon im Hintergrund. Je Form gibt es ein eigenes, kleines Programm. Das Standbild liegt genau unter dem ersten 3D-Bild (gleiche Höhe, gleiches Licht); darum nach jeder Änderung an Licht, Form oder Kamera die Standbilder neu erzeugen.
+<img src="docs/bilder/wand.webp" alt="Viele Materialien als Kugeln nebeneinander" width="100%">
 
-## Umlauf: warum die Vase hinten keine Kante hat
-Das Material ist eigentlich endlos. Auf Vase und Kugel schließt es sich nach einer Umdrehung (`rundum()` in `kern.ts`). Je Muster steht in `muster.ts`:
-- `takt`: Abstand, in dem sich das Muster wiederholt. Es wird leicht skaliert, bis es ganzzahlig um den Körper passt (Gewebe, Rillen, Zellen).
-- `naht`: wie die beiden Enden zusammenkommen, `GLATT`, `WEICH(breite)` oder `KANTE` (unregelmäßig, für Flecken und Schlingen).
-- Muster aus Zellen nutzen zusätzlich `ZELL`, durchlaufende Linien `RUND()` und `lx()`.
+<table>
+  <tr>
+    <td width="33%"><img src="docs/bilder/form-1-vase.webp" alt="Blaues Material mit Gold auf der Vase"></td>
+    <td width="33%"><img src="docs/bilder/form-2-kugel.webp" alt="Dasselbe Material auf der Kugel"></td>
+    <td width="33%"><img src="docs/bilder/form-3-welle.webp" alt="Dasselbe Material auf der Welle"></td>
+  </tr>
+</table>
 
-Neue Muster von hinten ansehen: `node werkzeug/standbilder.mjs --probe /tmp/probe.png --nur samt --formen vase,koerper --dreh 3.14`
+<img src="docs/bilder/handys.webp" alt="Patina am Handy: Bibliothek, Material und Vergleich" width="100%">
 
-## Standbilder
-`public/bilder/<id>-kugel.webp` (Bibliothek) und `<id>-vase.webp` (Detail, bis das Live-Bild steht, und Ersatz ohne WebGL). Nach Änderungen an Shadern, Licht oder Standardfarben neu erzeugen:
+Mehr Bilder und die Geschichte dahinter: **[psq.dev/projekte/patina](https://psq.dev/projekte/patina)**
 
-    npm run bilder                    # alle, einige Minuten
-    npm run bilder -- --nur samt      # einzelne
+## Wie es gebaut ist
 
-Dabei entsteht auch `src/material/vorschau.json`: winzige, unscharfe Vorschauen, die schon im HTML stehen und sofort zu sehen sind. Die Bilder tragen eine Versionskennung aus ihrem Inhalt (`?v=…`, siehe `astro.config.mjs`), der Browser darf sie deshalb behalten und lädt sie nur nach einer Änderung neu.
+[Astro](https://astro.build), TypeScript und eigene WebGL-Shader, ohne 3D-Bibliothek und ohne Server. Was man speichert, bleibt im eigenen Browser. Browsertests prüfen jede Fassung, bevor sie online geht.
 
-## Prüfen
-`?ohnewebgl=1` schaltet WebGL ab. Tests: `npm run build && npm test` (gemeinsame Helfer in `tests/patina-hilfe.mjs`). `patina-licht` prüft jedes Material bei Licht aus allen Richtungen.
-
-## Starten, prüfen, veröffentlichen
+## Starten
 
     npm ci
     npm run build
     npm run preview    # http://127.0.0.1:3000/patina/
     npm test           # vorher bauen; braucht Chrome (Pfad über CHROME_PATH)
 
-Jeder Push auf `main` wird geprüft, gebaut, getestet und erst dann auf GitHub Pages veröffentlicht (`.github/workflows/pages.yml`). Ob die Seite unter einer eigenen Domain oder unter `/<repo>/` liegt, kommt automatisch aus den Pages-Einstellungen. Was ins Repo darf und wie Commits aussehen, steht in [CONTRIBUTING.md](CONTRIBUTING.md).
-
-Einbetten:
-
-    <iframe src="https://patina.psq.dev/" title="Patina" width="1280" height="800" allow="clipboard-write"></iframe>
-
-Alle Seiten tragen `noindex`, damit Suchmaschinen sie nicht aufnehmen. Eine `robots.txt` mit Sperre gehört nicht dazu: Sie würde verhindern, dass Suchmaschinen das `noindex` überhaupt lesen.
+Aufbau und Einzelheiten stehen in [docs/technik.md](docs/technik.md), die Regeln für Beiträge in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Lizenzen
 
