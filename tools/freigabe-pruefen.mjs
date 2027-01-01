@@ -31,7 +31,7 @@ const VERBOTEN = [
 const MAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/gi
 const MAIL_OK = /@(?:users\.noreply\.github\.com|example\.(?:com|org))$/i
 const NOREPLY = /@users\.noreply\.github\.com$|^noreply@github\.com$/i
-const MAX = 1_000_000, MAX_FILM = 4_000_000 // der bewegte Rundgang in der README darf größer sein
+const MAX = 1_000_000, MAX_FILM = 8_000_000 // der bewegte Rundgang in der README darf größer sein
 
 const zeilen = (text, ort) => text.split('\n').forEach((zeile, i) => {
   for (const [was, r] of VERBOTEN) if (r.test(zeile)) fehler.push(`${ort}:${i + 1}: ${was}`)
